@@ -7,31 +7,31 @@ const FONO='+56 9 7477 7300', TEL='tel:+56974777300', WSP='56974777300';
 // nivel: urg (llamar ya) · hoy (atención el mismo día) · consulta (agendar)
 const R={
  // Urgencias
- convulsion:{nivel:'urg',titulo:'Convulsiones',causas:'epilepsia, intoxicación, golpe en la cabeza, azúcar baja o problemas de hígado.',tips:['No pongas la mano en su boca: no se ahoga con la lengua.','Aleja muebles y objetos para que no se golpee.','Mide cuánto dura la convulsión: si pasa de 3 a 5 minutos, es crítico.']},
+ convulsion:{nivel:'urg',titulo:'Convulsiones',causas:'epilepsia, intoxicación, golpe en la cabeza, azúcar baja o problemas de hígado.',tips:['No acerques las manos a su boca: puede morderte sin darse cuenta.','Aleja muebles y objetos para que no se golpee.','Mide cuánto dura: si pasa de 5 minutos, ven de inmediato.']},
  trauma:{nivel:'urg',titulo:'Atropello, golpe fuerte o caída',causas:'fracturas, sangrado interno o lesiones de columna que no siempre se ven por fuera.',tips:['Muévelo con cuidado sobre una superficie firme, como una tabla o una manta estirada.','Aunque se vea bien, puede tener lesiones internas: debe revisarlo un veterinario.','Si tiene dolor, puede morder: cubre su hocico con suavidad solo si respira bien.']},
  respira:{nivel:'urg',titulo:'Dificultad para respirar',causas:'problemas del corazón, líquido en el pulmón, asma, obstrucción o golpe de calor.',tips:['Mantenlo tranquilo y en un lugar fresco y ventilado.','No lo obligues a caminar: tráelo en brazos o en su caja.','Un gato que respira con la boca abierta siempre es urgencia.']},
  sangrado:{nivel:'urg',titulo:'Sangrado abundante',causas:'heridas profundas, cortes en almohadillas o vasos sanguíneos rotos.',tips:['Presiona la herida con un paño limpio y no lo sueltes para mirar.','Si el paño se empapa, pon otro encima sin quitar el primero.']},
  colapso:{nivel:'urg',titulo:'Desmayo o no responde',causas:'problemas del corazón, shock, intoxicación o azúcar baja.',tips:['Revisa si respira y mantenlo de costado.','Tráelo de inmediato: cada minuto cuenta.']},
  torsion:{nivel:'urg',titulo:'Guata hinchada e intenta vomitar sin poder',causas:'posible torsión gástrica, sobre todo en perros grandes. Es una emergencia que se opera.',tips:['No le des agua ni comida.','Ven de inmediato: es una de las urgencias más graves en perros.']},
- calor:{nivel:'urg',titulo:'Golpe de calor',causas:'exposición al sol, autos cerrados o ejercicio con calor.',tips:['Llévalo a la sombra y mójalo con agua fresca, no helada.','Ponlo frente a un ventilador o con el auto con aire mientras vienes.']},
+ calor:{nivel:'urg',titulo:'Golpe de calor',causas:'exposición al sol, autos cerrados o ejercicio con calor.',tips:['Enfríalo rápido: mójalo con el agua más fría que tengas a mano.','Ponlo frente a un ventilador o aire acondicionado.','Enfríalo antes de subirlo al auto y mantén el aire corriendo en el viaje.']},
  parto:{nivel:'urg',titulo:'Parto complicado',causas:'cría atascada, contracciones débiles o cría muy grande.',tips:['No tires de la cría.','Ven con la madre y las crías que ya nacieron, abrigadas.']},
  toxico:{nivel:'urg',titulo:'Posible intoxicación',causas:'muchos de estos productos dañan el riñón, el hígado o la sangre, aunque al principio se vea bien.',tips:['No le provoques el vómito sin que te lo indique un veterinario.','Trae el envase o una foto del producto y calcula cuánto comió.','No le des leche ni remedios caseros.']},
  columna:{nivel:'urg',titulo:'No puede mover las patas traseras',causas:'hernia de disco, golpe en la columna o coágulo (en gatos).',tips:['Muévelo lo menos posible, sobre una superficie firme.','No le des analgésicos de personas.']},
- obstruccion:{nivel:'urg',titulo:'Hace fuerza y no sale orina',causas:'obstrucción urinaria por cálculos o tapones, muy común en gatos machos. Sin atención puede ser mortal en 24 a 48 horas.',tips:['No esperes a mañana.','Si no estás seguro de si es para orinar o defecar, igual tráelo.']},
- conejo:{nivel:'urg',titulo:'Conejo que no come o no hace fecas',causas:'estasis gastrointestinal: el intestino del conejo se detiene y puede empeorar en horas.',tips:['Ofrécele heno fresco y agua.','No esperes más de 12 horas: en conejos esto es urgencia.']},
+ obstruccion:{nivel:'urg',titulo:'Hace fuerza y no sale orina',causas:'obstrucción urinaria por cálculos o tapones, muy común en gatos machos. Sin atención puede ser mortal en pocos días.',tips:['No esperes a mañana.','Si no estás seguro de si es para orinar o defecar, igual tráelo.']},
+ conejo:{nivel:'urg',titulo:'Conejo que no come o no hace fecas',causas:'estasis gastrointestinal: el intestino del conejo se detiene y puede empeorar en horas.',tips:['Ofrécele heno fresco y agua.','Si lleva más de 4 horas sin comer o sin hacer fecas, debe verlo un veterinario.']},
  ojoFuera:{nivel:'urg',titulo:'Ojo fuera de su lugar',causas:'golpe o presión fuerte, más común en razas de hocico corto.',tips:['Cubre el ojo con un paño limpio mojado en suero o agua.','Evita que se rasque.']},
  hinchazon:{nivel:'urg',titulo:'Hinchazón de cara con dificultad para respirar',causas:'reacción alérgica fuerte, por ejemplo a una picadura de abeja o a un medicamento.',tips:['Mantenlo tranquilo y ven de inmediato.']},
  sangreGI:{nivel:'urg',titulo:'Vómito con sangre o heces negras',causas:'úlceras, intoxicación con veneno para ratas, cuerpo extraño o infecciones graves.',tips:['Junta una muestra o una foto para mostrarla.','No le des comida mientras vienes.']},
  decaidoGI:{nivel:'urg',titulo:'Vómitos o diarrea con decaimiento fuerte',causas:'deshidratación, infección grave, cuerpo extraño o intoxicación.',tips:['Tráelo abrigado y lo antes posible.']},
  objetoGrave:{nivel:'urg',titulo:'Comió un objeto y vomita o no puede defecar',causas:'el objeto puede estar tapando el estómago o el intestino.',tips:['No le des laxantes ni aceite.','Tenemos imagenología para ver dónde está el objeto.']},
- piometra:{nivel:'urg',titulo:'Hembra con secreción vaginal y decaída',causas:'posible piometra, una infección grave del útero en hembras no esterilizadas. Suele requerir cirugía.',tips:['Fíjate si toma mucha agua: es una señal frecuente.','Ven hoy mismo.']},
+ piometra:{nivel:'urg',titulo:'Hembra con secreción vaginal y decaída',causas:'posible piometra, una infección grave del útero en hembras no esterilizadas. Suele requerir cirugía.',tips:['Fíjate si toma mucha agua: es una señal frecuente.','Ven de inmediato: es una emergencia médica.']},
 
  // Atención el mismo día
- cachorroGI:{nivel:'hoy',titulo:'Cachorro con vómitos o diarrea',causas:'en cachorros sin vacunas al día puede ser parvovirus o distemper, que avanzan rápido. También parásitos o cambio de comida.',tips:['Mantenlo lejos de otros perros.','Dale agua en poca cantidad y seguido.']},
+ cachorroGI:{nivel:'hoy',titulo:'Cachorro con vómitos o diarrea',causas:'en cachorros sin vacunas al día, sobre todo entre las 6 y 20 semanas, puede ser parvovirus o distemper, que avanzan rápido. También parásitos o cambio de comida.',tips:['Mantenlo lejos de otros perros.','Dale agua en poca cantidad y seguido.']},
  aguaGI:{nivel:'hoy',titulo:'Vomita hasta el agua',causas:'gastritis, infección, cuerpo extraño o pancreatitis. Si no retiene líquido se deshidrata rápido.',tips:['Retira la comida unas horas y ofrece agua en sorbos pequeños.','Si aparece sangre o decaimiento, es urgencia.']},
  largoGI:{nivel:'hoy',titulo:'Vómitos o diarrea de más de 24 horas',causas:'parásitos, infecciones, gastritis, cuerpo extraño, pancreatitis o problemas de hígado o riñón.',tips:['No le des medicamentos de personas.','Si puedes, toma una foto de las heces o del vómito.']},
  sinComer:{nivel:'hoy',titulo:'Varios días sin comer',causas:'fiebre, dolor, problemas dentales, infecciones (incluidas las que transmiten las garrapatas), o enfermedades de riñón o hígado.',tips:['Ofrécele algo muy apetitoso, como pollo cocido sin sal.','Anota si toma agua y si orina normal.']},
- gatoSinComer:{nivel:'hoy',titulo:'Gato sin comer',causas:'en gatos, no comer por más de un día puede dañar el hígado (lipidosis hepática). Puede deberse a estrés, dientes, infecciones o problemas urinarios.',tips:['Ofrécele comida húmeda tibia.','No esperes a que pasen más días.']},
+ gatoSinComer:{nivel:'hoy',titulo:'Gato sin comer',causas:'en gatos, dejar de comer varios días seguidos puede dañar el hígado (lipidosis hepática), por eso conviene consultar pronto. Puede deberse a estrés, dientes, infecciones o problemas urinarios.',tips:['Ofrécele comida húmeda tibia.','No esperes a que pasen más días.']},
  fiebre:{nivel:'hoy',titulo:'Decaído con fiebre, temblores o dolor',causas:'infecciones, dolor articular o abdominal, o enfermedades transmitidas por garrapatas.',tips:['No le des paracetamol ni ibuprofeno: son tóxicos para perros y gatos.']},
  fractura:{nivel:'hoy',titulo:'No apoya la pata o está deformada',causas:'posible fractura, luxación o rotura de ligamentos. Nuestro traumatólogo, el Dr. Raúl Vallejos, evalúa estos casos.',tips:['Limita su movimiento: en brazos o en caja.','No le pongas vendajes apretados.']},
  mordedura:{nivel:'hoy',titulo:'Mordedura de otro animal',causas:'las mordeduras parecen pequeñas por fuera, pero suelen infectarse por dentro.',tips:['Lava con suero fisiológico o agua limpia.','No le pongas cremas ni alcohol.']},
@@ -52,7 +52,7 @@ const R={
  picazon:{nivel:'consulta',titulo:'Picazón',causas:'pulgas, alergias (a la comida o al ambiente), sarna u hongos.',tips:['Revisa si hay pulgas o puntitos negros en la base de la cola.','Nunca uses antipulgas de perro en gatos: pueden ser tóxicos.']},
  pelo:{nivel:'consulta',titulo:'Caída de pelo o ronchas',causas:'hongos (la tiña se puede contagiar a las personas), sarna, alergias o problemas hormonales.',tips:['Lávate las manos después de tocarlo hasta que lo veamos.']},
  bulto:{nivel:'consulta',titulo:'Bulto o masa',causas:'quistes, lipomas (grasa) o tumores. Mientras antes se revise, mejor.',tips:['Mide el bulto o sácale una foto con una moneda al lado para ver si crece.']},
- garrapatas:{nivel:'consulta',titulo:'Garrapatas',causas:'las garrapatas pueden transmitir enfermedades de la sangre.',tips:['Retíralas con pinza, desde la cabeza y sin aplastarlas.','Fíjate si está decaído o con fiebre en las próximas semanas.']},
+ garrapatas:{nivel:'consulta',titulo:'Garrapatas',causas:'las garrapatas pueden transmitir infecciones; en Chile se han encontrado bacterias del grupo Rickettsia en garrapatas de perros.',tips:['Retíralas con pinza, desde la cabeza y sin aplastarlas.','Fíjate si está decaído o con fiebre en las próximas semanas.']},
  tos:{nivel:'consulta',titulo:'Tos seca',causas:'traqueobronquitis infecciosa (tos de las perreras), colapso de tráquea o alergias. En gatos, asma felina.',tips:['Usa arnés en vez de collar.','Si le cuesta respirar o está decaído, es urgencia.']},
  estornudos:{nivel:'consulta',titulo:'Estornudos o mocos',causas:'rinitis, cuerpo extraño en la nariz, problemas dentales o, en gatos, el complejo respiratorio felino.',tips:['Limpia su nariz con suero.','Si deja de comer, escríbenos el mismo día.']},
  conjuntivitis:{nivel:'consulta',titulo:'Lagañas o secreción en el ojo',causas:'conjuntivitis, alergias o problemas del lagrimal.',tips:['Limpia con suero fisiológico y una gasa, de adentro hacia afuera.']},
@@ -61,16 +61,17 @@ const R={
  otohematoma:{nivel:'consulta',titulo:'Oreja hinchada como un globo',causas:'otohematoma: un vaso se rompe por sacudir mucho la cabeza. Suele necesitar cirugía.',tips:['Tráelo pronto para tratar también la causa (casi siempre otitis).']},
  urinario:{nivel:'consulta',titulo:'Orina con sangre o muy seguido',causas:'infección urinaria, cálculos o cistitis.',tips:['Lleva una muestra de orina en un frasco limpio (de la primera de la mañana).']},
  bebeMucho:{nivel:'consulta',titulo:'Toma mucha agua y orina mucho',causas:'diabetes, problemas de riñón o de hormonas. En hembras sin esterilizar, también piometra.',tips:['Mide cuánta agua toma en un día.','Si es hembra sin esterilizar y está decaída, ven hoy.']},
- vacunas:{nivel:'consulta',titulo:'Vacunas',causas:null,info:'Vacunamos desde cachorros con todas las vacunas y su calendario. Tráelo sano y con su carnet si tiene.',tips:[]},
+ vacunas:{nivel:'consulta',titulo:'Vacunas',causas:null,info:'Vacunamos desde cachorros con todas las vacunas y su calendario. En Chile la vacuna antirrábica es obligatoria para perros y gatos: primera dosis a los 2 meses y refuerzo al año. Tráelo sano y con su carnet si tiene.',tips:[]},
  control:{nivel:'consulta',titulo:'Control sano',causas:null,info:'Un control al año (dos en mascotas mayores) detecta problemas a tiempo: peso, dientes, corazón, piel y más.',tips:[]},
  esteriliza:{nivel:'consulta',titulo:'Esterilización',causas:null,info:'Esterilizamos en nuestro pabellón. Primero hacemos una consulta y exámenes para operar con seguridad.',tips:[]},
+ silvestre:{nivel:'hoy',titulo:'Animal silvestre herido',causas:null,info:'El SAG es la autoridad en fauna silvestre. Si el animal está herido o no puede moverse, avisa al SAG y llámanos: atendemos fauna silvestre. Si se ve sano, obsérvalo a distancia, no lo captures ni le des comida.',tips:[]},
  desparasita:{nivel:'consulta',titulo:'Desparasitación',causas:null,info:'Te indicamos el producto y la dosis según su peso, edad y estilo de vida.',tips:[]},
 };
 
 // ---------- Árbol ----------
 const P={
  inicio:{t:['¡Hola! Soy Miko, el asistente de Veterinaria Los Andes.','Te ayudo a entender qué le pasa a tu mascota y qué tan urgente es. Te oriento, pero no reemplazo la evaluación de un veterinario.','¿Qué mascota tienes?'],
-   o:[['Perro','menu',{esp:'perro'}],['Gato','menu',{esp:'gato'}],['Conejo','menu',{esp:'conejo'}],['Otro exótico (ave, hurón, roedor, reptil)','menu',{esp:'exotico'}]]},
+   o:[['Perro','menu',{esp:'perro'}],['Gato','menu',{esp:'gato'}],['Conejo','menu',{esp:'conejo'}],['Otro exótico (ave, hurón, roedor, reptil)','menu',{esp:'exotico'}],['Encontré un animal silvestre herido',R.silvestre,{esp:'silvestre'}]]},
  menu:{t:e=>['¿Qué le está pasando a tu '+nombreEsp(e)+'?'],
    o:[['Es una emergencia','urg'],['Vómitos o diarrea','gi1'],['No come o está decaído','dec1'],['Cojea, tiene una herida o un golpe','les1'],['Picazón, piel o pelo','piel1'],['Tos, estornudos o le cuesta respirar','resp1'],['Ojos u oídos','oo1'],['Problemas para orinar','uri1'],['Comió algo tóxico o raro','tox1'],['Vacunas, control o esterilización','prev1']]},
  urg:{t:['Marca lo que está pasando:'],
@@ -134,7 +135,7 @@ async function ir(id){const n=P[id];limpiarOps();
     if(typeof sig==='string')await ir(sig);else await resultado(sig);ocupado=false}));
   if(id!=='inicio')boton('Volver al inicio',reiniciar,'sec');
 }
-function resumen(){return 'Mascota: '+(est.esp==='exotico'?'exótico':est.esp)+(ruta.length?' · '+ruta.join(' › '):'')}
+function resumen(){return 'Mascota: '+({exotico:'exótico',silvestre:'animal silvestre'}[est.esp]||est.esp)+(ruta.length?' · '+ruta.join(' › '):'')}
 async function resultado(r){limpiarOps();const desde=log.children.length;
   const cab={urg:'<b class="nivel urg">URGENCIA</b>',hoy:'<b class="nivel hoy">Atención hoy</b>',consulta:'<b class="nivel consulta">Agenda una consulta</b>'}[r.nivel];
   const msgs=[cab+' '+esc(r.titulo)];
