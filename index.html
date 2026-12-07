@@ -107,6 +107,8 @@ header.solido .menu-btn{color:var(--verde)}
 .servicio .ico{font-size:2.2rem;width:64px;height:64px;border-radius:18px;background:var(--arena);display:grid;place-items:center;margin-bottom:18px}
 .servicio h3{font-size:1.3rem;margin-bottom:8px}
 .servicio p{color:var(--gris);font-size:.97rem}
+.servicio.ancho{grid-column:1/-1;display:flex;align-items:center;gap:24px;border:2px solid var(--terracota)}.servicio.ancho .ico{margin:0;flex:none}.servicio.ancho .ancho-txt{flex:1}.servicio.ancho .btn{flex:none}.servicio.ancho:hover{transform:translateY(-6px)}
+@media (max-width:700px){.servicio.ancho{flex-direction:column;text-align:center}}
 .mas-link{text-align:center;margin-top:30px;color:var(--gris)}.mas-link a{color:var(--verde-2);font-weight:600}
 .servicio.mas{background:var(--verde);color:#fff;text-decoration:none}.servicio.mas p{color:#cfe0ee}.servicio.mas .ico{background:rgba(255,255,255,.12)}
 
@@ -285,8 +287,8 @@ footer a{color:#fff}
       <div class="servicio rev d2"><div class="ico">✂️</div><h3>Peluquería</h3><p>Corte y arreglo para que salga como nuevo.</p></div>
       <div class="servicio rev d3"><div class="ico">🛁</div><h3>Baño canino</h3><p>Baño completo para tu perro.</p></div>
       <div class="servicio rev d4"><div class="ico">🐇</div><h3>Exóticos y fauna silvestre</h3><p>Conejos, animales exóticos y, cuando se necesita, fauna silvestre.</p></div>
+      <div class="servicio ancho rev d1"><div class="ico">💬</div><div class="ancho-txt"><h3>¿No ves lo que buscas?</h3><p>Escríbenos por WhatsApp y te orientamos sobre cualquier otro servicio o consulta.</p></div><a class="btn" href="https://wa.me/56974777300?text=Hola%2C%20tengo%20una%20consulta%20sobre%20un%20servicio" target="_blank" rel="noopener">Escríbenos por WhatsApp</a></div>
     </div>
-    <p class="mas-link rev">¿No ves lo que buscas? <a href="https://wa.me/56974777300?text=Hola%2C%20tengo%20una%20consulta%20sobre%20un%20servicio" target="_blank" rel="noopener">Escríbenos por WhatsApp</a> y te orientamos.</p>
   </div>
 </section>
 
