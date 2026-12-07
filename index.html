@@ -299,6 +299,44 @@ footer a{color:#fff}
 .pop .btn{justify-content:center}
 .pop-x{position:absolute;top:12px;right:12px;background:#eef3f8;border:0;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;cursor:pointer;color:var(--verde)}
 .pop-no{background:none;border:0;color:var(--gris);font:inherit;font-size:.9rem;cursor:pointer;text-decoration:underline}
+
+/* ===== Chat Miko ===== */
+.globo-ayuda{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed #cfdcea;font-size:.85em;color:var(--verde-2);font-weight:600}
+.miko.habla .miko-globo{pointer-events:auto;cursor:pointer}
+.chat-btn{position:fixed;right:22px;bottom:96px;z-index:60;display:flex;align-items:center;gap:10px;background:#fff;border:0;border-radius:999px;padding:5px 16px 5px 5px;box-shadow:0 14px 30px -12px rgba(0,0,0,.45);cursor:pointer;font:inherit;color:var(--verde);text-align:left;transition:transform .2s}
+.chat-btn:hover{transform:translateY(-3px)}
+.chat-btn img{width:52px;height:52px;border-radius:50%;border:3px solid var(--terracota)}
+.chat-btn span{font-size:.78rem;line-height:1.25;color:var(--gris)}.chat-btn b{display:block;font-size:.95rem;color:var(--verde)}
+.chat-btn::after{content:"";position:absolute;left:43px;top:6px;width:12px;height:12px;border-radius:50%;background:#25d366;border:2px solid #fff}
+@media (max-width:700px){.chat-btn{padding:4px;right:18px;bottom:88px}.chat-btn span{display:none}.chat-btn::after{left:42px}}
+body.chat-abierto .chat-btn,body.chat-abierto .wsp{opacity:0;pointer-events:none}
+.chat{position:fixed;right:20px;bottom:20px;z-index:190;width:400px;height:min(660px,calc(100vh - 40px));background:#f4f6f9;border-radius:24px;box-shadow:0 40px 80px -24px rgba(0,0,0,.55);display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translateY(24px) scale(.97);transform-origin:100% 100%;transition:.25s ease}
+.chat.ver{opacity:1;transform:none}
+.chat[hidden]{display:none}
+@media (max-width:700px){.chat{inset:0;width:auto;height:100%;height:100dvh;border-radius:0}}
+.chat-cab{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--verde),var(--verde-2));color:#fff;padding:12px 12px 12px 14px}
+.chat-cab img{width:44px;height:44px;border-radius:50%;border:2px solid #fff}
+.chat-cab div{flex:1;line-height:1.2}.chat-cab small{display:block;opacity:.8;font-size:.78rem}
+.chat-cab button{background:rgba(255,255,255,.14);border:0;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;color:#fff;cursor:pointer}
+.chat-cab button:hover{background:var(--terracota)}
+.chat-cab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.chat-log{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
+.msg{max-width:86%;padding:10px 14px;border-radius:18px;font-size:.93rem;line-height:1.45;animation:msg .25s ease}
+@keyframes msg{from{opacity:0;transform:translateY(6px)}}
+.msg.bot{background:#fff;color:var(--tinta);border-bottom-left-radius:4px;align-self:flex-start;box-shadow:0 4px 12px -8px rgba(0,0,0,.3)}
+.msg.yo{background:var(--terracota);color:#fff;border-bottom-right-radius:4px;align-self:flex-end}
+.msg ul{margin:6px 0 0 18px}.msg li{margin:2px 0}.msg a{color:var(--verde-2);font-weight:600}
+.nivel{display:inline-block;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;margin-right:4px;vertical-align:1px}
+.nivel.urg{background:#ff3b30;color:#fff;animation:latido 1.4s infinite}.nivel.hoy{background:#ffe2c7;color:#b55305}.nivel.consulta{background:#dbeefb;color:var(--verde-2)}
+.esc{display:inline-flex;gap:4px;padding:4px 0}.esc i{width:7px;height:7px;border-radius:50%;background:#9fb3c6;animation:esc 1s infinite}.esc i:nth-child(2){animation-delay:.15s}.esc i:nth-child(3){animation-delay:.3s}
+@keyframes esc{50%{transform:translateY(-4px);opacity:.5}}
+.chat-ops{display:flex;flex-wrap:wrap;gap:7px;padding:10px 14px 12px;border-top:1px solid #dfe6ee;background:#fff;max-height:45%;overflow-y:auto}
+.op{font:inherit;font-size:.88rem;font-weight:600;border:1.5px solid var(--terracota);color:#b55305;background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;text-decoration:none;text-align:left;line-height:1.25;transition:.15s}
+.op:hover,.op:focus-visible{background:var(--terracota);color:#fff;outline:none}
+.op.sec{border-color:#cfdcea;color:var(--gris);font-weight:500}.op.sec:hover{background:#eef3f8;color:var(--verde)}
+.op.urg{background:#ff3b30;border-color:#ff3b30;color:#fff;width:100%;text-align:center;font-size:1rem;padding:12px}
+.op.owsp{border-color:#25d366;color:#128c4a}.op.owsp:hover{background:#25d366;color:#fff}
+.chat-aviso{font-size:.72rem;color:var(--gris);text-align:center;padding:0 12px 10px;background:#fff;margin:0}
 </style>
 </head>
 <body>
@@ -332,7 +370,7 @@ footer a{color:#fff}
       <a href="#historia" class="btn claro">Conócenos</a>
     </div>
     <div class="miko" id="miko" aria-live="polite">
-      <div class="miko-globo" id="mikoGlobo">¡Bienvenido a Veterinaria Los Andes! <b>Soy Miko.</b></div>
+      <div class="miko-globo" id="mikoGlobo">¡Bienvenido a Veterinaria Los Andes! <b>Soy Miko.</b><span class="globo-ayuda">¿Tu mascota se siente mal? Tócame y te ayudo.</span></div>
       <div class="miko-cuerpo" id="mikoCuerpo"><div class="miko-mov"><div class="miko-paso" id="mikoPaso" aria-hidden="true"></div><img class="miko-img" src="img/miko.webp" alt="Miko, la mascota de Veterinaria Los Andes" width="460" height="797"></div></div>
     </div>
   </div>
@@ -533,6 +571,16 @@ footer a{color:#fff}
   </div>
 </div>
 
+<button class="chat-btn" id="chatAbrir" aria-label="Abrir el asistente Miko"><img src="img/miko-cara.webp" alt=""><span>¿Tu mascota está enferma?<b>Pregúntale a Miko</b></span></button>
+<section class="chat" id="chat" role="dialog" aria-label="Miko, asistente veterinario" hidden>
+  <div class="chat-cab"><img src="img/miko-cara.webp" alt=""><div><b>Miko</b><small>Asistente de Veterinaria Los Andes</small></div>
+    <button id="chatReiniciar" aria-label="Empezar de nuevo"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <button id="chatCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="chat-log" id="chatLog" aria-live="polite"></div>
+  <div class="chat-ops" id="chatOps"></div>
+  <p class="chat-aviso">Miko orienta, no diagnostica. Ante cualquier duda, llama al +56 9 7477 7300.</p>
+</section>
+
 <a class="wsp" href="https://wa.me/56974777300" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
   <svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.7-.1 1.3z"/></svg>
 </a>
@@ -611,7 +659,8 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
     const an=mov.animate([{transform:'translateX('+dx+'px)'},{transform:'translateX(0)'}],{duration:dur,easing:'cubic-bezier(.2,0,.45,1)'});
     an.onfinish=()=>{clearInterval(reloj);sentar()}};
   const pre=new Image();pre.onload=()=>setTimeout(caminar,500);pre.onerror=sentar;pre.src='img/miko-camina.webp';
-  document.getElementById('mikoCuerpo').addEventListener('click',()=>{if(!m.classList.contains('sentado'))return;
+  document.getElementById('mikoGlobo').addEventListener('click',()=>{if(window.abrirMiko)abrirMiko()});
+  document.getElementById('mikoCuerpo').addEventListener('click',()=>{if(!m.classList.contains('sentado'))return;setTimeout(()=>{if(window.abrirMiko)abrirMiko()},700);
     m.classList.remove('feliz');void m.offsetWidth;m.classList.add('feliz','habla');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('feliz'),1100)});
 })();
 
@@ -641,7 +690,7 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
   try{const v=JSON.parse(localStorage.getItem(CLAVE)||'null');if(v&&(v.estado==='ok'||Date.now()-v.t<DIAS*864e5))return}catch(e){}
   const guardar=estado=>{try{localStorage.setItem(CLAVE,JSON.stringify({estado,t:Date.now()}))}catch(e){}};
   const cerrar=estado=>{pop.hidden=true;document.body.style.overflow='';guardar(estado)};
-  const mostrar=()=>{if(!document.getElementById('lb').hidden)return setTimeout(mostrar,4000);pop.hidden=false;document.body.style.overflow='hidden'};
+  const mostrar=()=>{if(!document.getElementById('lb').hidden||document.body.classList.contains('chat-abierto'))return setTimeout(mostrar,8000);pop.hidden=false;document.body.style.overflow='hidden'};
   fetch(RESERVAS_API+'?accion=version').then(r=>r.json()).then(j=>{if(j&&j.suscripcion)setTimeout(mostrar,5200)}).catch(()=>{});
   document.getElementById('popX').onclick=()=>cerrar('cerrado');document.getElementById('popNo').onclick=()=>cerrar('cerrado');
   pop.addEventListener('click',e=>{if(e.target===pop)cerrar('cerrado')});
@@ -660,5 +709,6 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
 
 document.getElementById('anio').textContent=new Date().getFullYear();
 </script>
+<script src="miko-chat.js" defer></script>
 </body>
 </html>
