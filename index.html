@@ -210,6 +210,97 @@ footer a{color:#fff}
   .historia .libretas{left:12px;width:48%}
   .historia{gap:80px}
 }
+
+/* ===== Miko ===== */
+.hero-in{position:relative}
+.miko{position:absolute;right:0;bottom:-10px;width:230px;z-index:3;pointer-events:none}
+.miko-cuerpo{position:relative;height:250px;cursor:pointer;pointer-events:auto}
+.miko svg{position:absolute;bottom:0;right:0;filter:drop-shadow(0 14px 18px rgba(0,0,0,.35))}
+.miko-sit{width:200px;opacity:0}
+.miko-walk{width:250px;opacity:0;transform:translateX(var(--dx,120vw))}
+.miko.camina .miko-walk{opacity:1;animation:miko-avanza 2.8s cubic-bezier(.3,.1,.4,1) forwards}
+.miko.camina .pata{transform-box:fill-box;transform-origin:50% 0;animation:paso .36s ease-in-out infinite alternate}
+.miko.camina .pata.pb{animation-delay:-.36s}
+.miko.camina .miko-walk .m-cabeza-w{animation:cabeceo .36s ease-in-out infinite alternate}
+.m-cola-w,.m-cola{transform-box:fill-box}
+.m-cola-w{transform-origin:0% 90%;animation:cola .3s ease-in-out infinite alternate}
+@keyframes miko-avanza{from{transform:translateX(var(--dx,120vw))}to{transform:translateX(0)}}
+@keyframes paso{from{transform:rotate(22deg)}to{transform:rotate(-22deg)}}
+@keyframes cabeceo{to{transform:translateY(3px)}}
+.miko.sentado .miko-walk{opacity:0;transition:opacity .2s}
+.miko.sentado .miko-sit{opacity:1;animation:sentarse .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes sentarse{0%{transform:translateY(14px) scaleY(.9)}60%{transform:translateY(-4px) scaleY(1.04)}100%{transform:none}}
+.miko.sentado .m-cola{transform-origin:0% 100%;animation:cola .32s ease-in-out infinite alternate}
+@keyframes cola{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.miko.sentado .m-cabeza{transform-box:fill-box;transform-origin:50% 90%;animation:ladea 4s ease-in-out 1s infinite}
+@keyframes ladea{0%,70%,100%{transform:none}78%,92%{transform:rotate(-7deg)}}
+.m-ojos{transform-box:fill-box;transform-origin:center;animation:parpadeo 4.5s infinite}
+@keyframes parpadeo{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
+.miko.feliz .m-cola{animation-duration:.14s}
+.miko-globo{position:absolute;right:190px;top:-10px;width:210px;background:#fff;color:var(--verde);border-radius:20px 20px 4px 20px;padding:14px 16px;font-size:.98rem;line-height:1.35;box-shadow:0 18px 40px -14px rgba(0,0,0,.45);opacity:0;transform:scale(.6) translateY(10px);transform-origin:100% 100%;transition:.45s cubic-bezier(.3,1.5,.5,1)}
+.miko-globo b{color:var(--terracota)}
+.miko-globo::after{content:"";position:absolute;right:-10px;bottom:6px;border:10px solid transparent;border-left-color:#fff;border-bottom:0}
+.miko.habla .miko-globo{opacity:1;transform:none}
+@media (max-width:900px){
+  .miko{position:relative;right:auto;bottom:auto;margin:34px 0 0 auto;width:150px}
+  .miko-cuerpo{height:170px}.miko-sit{width:140px}.miko-walk{width:175px}
+  .miko-globo{right:128px;top:10px;width:180px;font-size:.88rem}
+}
+/* ===== Doctores entrando ===== */
+.persona img{transform-origin:50% 100%}
+.persona.ver img{animation:entra-izq 1.9s ease-out both}
+.persona.d2.ver img{animation-delay:.35s}
+.persona.d3.ver img{animation-name:entra-der;animation-delay:.7s}
+@keyframes entra-izq{0%{opacity:0;transform:translateX(-170px)}8%{opacity:1}
+ 16%{transform:translateX(-140px) translateY(-8px) rotate(-3deg)}28%{transform:translateX(-108px) translateY(0) rotate(3deg)}
+ 40%{transform:translateX(-78px) translateY(-8px) rotate(-3deg)}52%{transform:translateX(-52px) translateY(0) rotate(3deg)}
+ 64%{transform:translateX(-30px) translateY(-6px) rotate(-2deg)}76%{transform:translateX(-13px) translateY(0) rotate(2deg)}
+ 88%{transform:translateX(-3px) translateY(-3px) rotate(-1deg)}100%{opacity:1;transform:none}}
+@keyframes entra-der{0%{opacity:0;transform:translateX(170px)}8%{opacity:1}
+ 16%{transform:translateX(140px) translateY(-8px) rotate(3deg)}28%{transform:translateX(108px) translateY(0) rotate(-3deg)}
+ 40%{transform:translateX(78px) translateY(-8px) rotate(3deg)}52%{transform:translateX(52px) translateY(0) rotate(-3deg)}
+ 64%{transform:translateX(30px) translateY(-6px) rotate(2deg)}76%{transform:translateX(13px) translateY(0) rotate(-2deg)}
+ 88%{transform:translateX(3px) translateY(-3px) rotate(1deg)}100%{opacity:1;transform:none}}
+/* ===== Logo junto a títulos ===== */
+.con-logo{display:flex;align-items:center;gap:.4em}
+.titulo .con-logo{justify-content:center}
+.logo-tit{width:1.35em;height:1.35em;flex:none;background:#fff;border-radius:50%;padding:.1em;box-shadow:0 6px 16px -8px rgba(0,0,0,.45)}
+/* ===== Fotos ampliables ===== */
+.zoom{cursor:zoom-in}
+.lb{position:fixed;inset:0;z-index:200;background:rgba(8,20,36,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:60px 70px;animation:aparece .25s ease}
+.lb[hidden],.pop[hidden]{display:none}
+@keyframes aparece{from{opacity:0}}
+.lb-fig{margin:0;max-width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center}
+.lb-fig img{max-width:min(1100px,100%);max-height:calc(100vh - 150px);border-radius:14px;box-shadow:0 30px 60px -20px #000;cursor:pointer;object-fit:contain;animation:foto .3s ease}
+@keyframes foto{from{opacity:0;transform:scale(.96)}}
+.lb-fig figcaption{color:#fff;margin-top:12px;display:flex;gap:16px;font-size:.92rem;opacity:.9}
+#lbNum{color:var(--celeste);font-weight:600}
+.lb button{position:absolute;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:50%;width:50px;height:50px;display:grid;place-items:center;cursor:pointer;color:#fff}
+.lb button:hover{background:var(--terracota);border-color:var(--terracota)}
+.lb button svg,.pop-x svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.lb-x{top:16px;right:16px}.lb-prev{left:12px;top:50%;margin-top:-25px}.lb-next{right:12px;top:50%;margin-top:-25px}
+@media (max-width:700px){.lb{padding:64px 10px 20px}.lb-prev,.lb-next{top:auto!important;bottom:18px;margin:0!important}.lb-prev{left:calc(50% - 64px)}.lb-next{right:calc(50% - 64px)}.lb-fig img{max-height:calc(100vh - 190px)}}
+/* ===== Urgencias en rojo ===== */
+.urg svg.i,.nota-urg svg.i{color:#ff3b30;width:1.45em;height:1.45em;stroke-width:2.4;filter:drop-shadow(0 0 6px rgba(255,59,48,.55));animation:latido 1.6s ease-in-out infinite}
+@keyframes latido{50%{transform:scale(1.15)}}
+/* ===== Íconos de contacto con enlace ===== */
+.datos .ico-link{flex:none;width:44px;height:44px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:var(--sombra);transition:transform .2s,background .2s}
+.datos .ico-link:hover{background:var(--terracota);transform:translateY(-2px)}
+.datos .ico-link:hover svg.ic{stroke:#fff}.datos .ico-link:hover .ic-wsp{fill:#fff}
+.datos li>span.ico-par{display:flex;gap:8px;flex:none;width:auto;height:auto;background:none;box-shadow:none;border-radius:0}
+.ic-wsp{width:22px;height:22px;fill:#25d366}
+.datos li>div a{text-decoration:none}.datos li>div a:hover{color:var(--terracota)}
+/* ===== Pop-up de inscripción ===== */
+.pop{position:fixed;inset:0;z-index:180;background:rgba(8,20,36,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;animation:aparece .3s ease}
+.pop-caja{position:relative;background:#fff;border-radius:24px;max-width:520px;width:100%;max-height:calc(100vh - 36px);overflow:auto;padding:28px 26px 22px;box-shadow:0 40px 80px -30px #000;animation:sube .45s cubic-bezier(.3,1.4,.5,1)}
+@keyframes sube{from{transform:translateY(40px) scale(.95);opacity:0}}
+.pop-cab{display:flex;gap:14px;align-items:center;margin-bottom:16px;padding-right:30px}
+.pop-cab img{width:64px;height:64px;flex:none}
+.pop-cab h3{font-size:1.45rem;color:var(--verde);margin-bottom:4px}.pop-cab p{color:var(--gris);font-size:.93rem;line-height:1.4}
+.pop form{display:grid;gap:12px}
+.pop .btn{justify-content:center}
+.pop-x{position:absolute;top:12px;right:12px;background:#eef3f8;border:0;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;cursor:pointer;color:var(--verde)}
+.pop-no{background:none;border:0;color:var(--gris);font:inherit;font-size:.9rem;cursor:pointer;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -242,6 +333,46 @@ footer a{color:#fff}
       <a href="#reservas" class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg> Reservar hora</a>
       <a href="#historia" class="btn claro">Conócenos</a>
     </div>
+    <div class="miko" id="miko" aria-live="polite">
+      <div class="miko-globo" id="mikoGlobo">¡Bienvenido a Veterinaria Los Andes! <b>Soy Miko.</b></div>
+      <div class="miko-cuerpo" id="mikoCuerpo"><svg class="miko-walk" viewBox="0 0 240 190" aria-hidden="true">
+<g class="m-cola-w"><path d="M180 94 C208 92 214 60 194 52 C176 46 166 64 179 73" fill="none" stroke="#e39a4f" stroke-width="17" stroke-linecap="round"/></g>
+<g class="pata pa"><rect x="74" y="112" width="15" height="62" rx="7" fill="#c97a34"/></g>
+<g class="pata pb"><rect x="160" y="112" width="15" height="62" rx="7" fill="#c97a34"/></g>
+<ellipse cx="130" cy="112" rx="62" ry="34" fill="#e39a4f"/><ellipse cx="124" cy="130" rx="44" ry="14" fill="#fff6ea"/>
+<g class="pata pb"><rect x="88" y="114" width="16" height="62" rx="8" fill="#e39a4f"/><ellipse cx="95" cy="174" rx="10" ry="6" fill="#fff6ea"/></g>
+<g class="pata pa"><rect x="174" y="114" width="16" height="62" rx="8" fill="#e39a4f"/><ellipse cx="181" cy="174" rx="10" ry="6" fill="#fff6ea"/></g>
+<ellipse cx="82" cy="100" rx="26" ry="30" fill="#e39a4f"/><ellipse cx="74" cy="114" rx="15" ry="18" fill="#fff6ea"/>
+<path d="M84 76 C77 90 79 100 86 108" fill="none" stroke="#1f63a8" stroke-width="7" stroke-linecap="round"/><circle cx="80" cy="104" r="5" fill="#f07c1e"/>
+<g class="m-cabeza-w">
+<path d="M58 46 L60 18 L78 42 Z" fill="#c97a34" stroke="#c97a34" stroke-width="6" stroke-linejoin="round"/>
+<path d="M70 46 L82 16 L94 48 Z" fill="#e39a4f" stroke="#e39a4f" stroke-width="6" stroke-linejoin="round"/><path d="M76 44 L82 26 L88 45 Z" fill="#f2a7a0"/>
+<ellipse cx="66" cy="68" rx="31" ry="27" fill="#e39a4f"/>
+<path d="M50 66 C36 66 24 72 24 80 C24 90 40 94 58 90 C70 86 70 72 62 68 Z" fill="#fff6ea"/>
+<ellipse cx="56" cy="56" rx="5" ry="3" fill="#fff6ea"/>
+<ellipse cx="52" cy="63" rx="4.2" ry="5" fill="#3a2414"/><circle cx="53.5" cy="61.5" r="1.4" fill="#fff"/>
+<circle cx="25" cy="78" r="5.5" fill="#3a2414"/>
+<path d="M27 86 C34 90 42 90 46 86" fill="none" stroke="#3a2414" stroke-width="2.4" stroke-linecap="round"/>
+</g></svg><svg class="miko-sit" viewBox="0 0 200 232" aria-hidden="true">
+<g class="m-cola"><path d="M138 152 C176 152 188 112 162 100 C142 92 126 110 140 122 C148 128 158 122 155 113" fill="none" stroke="#e39a4f" stroke-width="20" stroke-linecap="round"/><path d="M147 140 C168 136 176 116 164 108" fill="none" stroke="#fff6ea" stroke-width="6" stroke-linecap="round"/></g>
+<ellipse cx="64" cy="208" rx="24" ry="18" fill="#c97a34"/><ellipse cx="136" cy="208" rx="24" ry="18" fill="#c97a34"/>
+<path d="M58 226 C52 170 70 128 100 124 C130 128 148 170 142 226 Z" fill="#e39a4f"/>
+<path d="M80 226 C78 182 88 152 100 150 C112 152 122 182 120 226 Z" fill="#fff6ea"/>
+<ellipse cx="54" cy="224" rx="15" ry="7" fill="#fff6ea"/><ellipse cx="146" cy="224" rx="15" ry="7" fill="#fff6ea"/>
+<rect x="80" y="168" width="16" height="56" rx="8" fill="#fff6ea" stroke="#c97a34" stroke-width="1.5"/><rect x="104" y="168" width="16" height="56" rx="8" fill="#fff6ea" stroke="#c97a34" stroke-width="1.5"/>
+<path d="M72 130 C86 140 114 140 128 130" fill="none" stroke="#1f63a8" stroke-width="8" stroke-linecap="round"/><circle cx="100" cy="143" r="6.5" fill="#f07c1e"/>
+<g class="m-cabeza">
+<path d="M60 72 L62 22 L94 52 Z" fill="#e39a4f" stroke="#e39a4f" stroke-width="8" stroke-linejoin="round"/><path d="M66 60 L67 34 L84 52 Z" fill="#f2a7a0"/>
+<path d="M140 72 L138 22 L106 52 Z" fill="#e39a4f" stroke="#e39a4f" stroke-width="8" stroke-linejoin="round"/><path d="M134 60 L133 34 L116 52 Z" fill="#f2a7a0"/>
+<path d="M100 40 C136 40 152 64 150 90 C148 118 126 134 100 134 C74 134 52 118 50 90 C48 64 64 40 100 40 Z" fill="#e39a4f"/>
+<path d="M100 80 C112 80 118 90 132 98 C142 106 132 126 100 130 C68 126 58 106 68 98 C82 90 88 80 100 80 Z" fill="#fff6ea"/>
+<ellipse cx="82" cy="69" rx="6" ry="3.5" fill="#fff6ea"/><ellipse cx="118" cy="69" rx="6" ry="3.5" fill="#fff6ea"/>
+<g class="m-ojos"><ellipse cx="84" cy="83" rx="5.5" ry="6.5" fill="#3a2414"/><ellipse cx="116" cy="83" rx="5.5" ry="6.5" fill="#3a2414"/><circle cx="86" cy="80.5" r="1.8" fill="#fff"/><circle cx="118" cy="80.5" r="1.8" fill="#fff"/></g>
+<path d="M95 118 C95 129 105 129 105 118 Z" fill="#f2a7a0"/>
+<path d="M91 100 C91 94 109 94 109 100 C109 105 103 109 100 109 C97 109 91 105 91 100 Z" fill="#3a2414"/>
+<path d="M100 109 V114 M100 114 C96 119 90 118 88 114 M100 114 C104 119 110 118 112 114" fill="none" stroke="#3a2414" stroke-width="2.5" stroke-linecap="round"/>
+</g></svg></div>
+    </div>
   </div>
   <div class="scroll">Desliza ↓</div>
 </section>
@@ -253,17 +384,17 @@ footer a{color:#fff}
     <div class="cifra rev d3"><b>12</b><span>Servicios, de vacunas a fauna silvestre</span></div>
   </div>
   <div class="cont historia">
-    <div class="foto rev izq" style="background-image:url('img/casona.jpg'),linear-gradient(135deg,#cfe3f3,#8fa9c4)">
+    <div class="foto rev izq zoom" data-src="img/casona.jpg" data-alt="La casona de Veterinaria Los Andes en calle O'Higgins" style="background-image:url('img/casona.jpg'),linear-gradient(135deg,#cfe3f3,#8fa9c4)">
       <div class="sello">Desde<br>1982</div>
-      <img class="libretas" src="img/libretas.jpg" alt="Libretas de vacunación de Veterinaria Los Andes">
+      <img class="libretas zoom" src="img/libretas.jpg" alt="Libretas de vacunación de Veterinaria Los Andes">
     </div>
     <div class="rev der">
       <div class="titulo" style="text-align:left;margin:0 0 10px"><small>Nuestra historia</small></div>
-      <h2>Una vieja casona en O'Higgins, una misma vocación</h2>
+      <h2 class="con-logo"><img class="logo-tit" src="img/logo-marca.png" alt="" aria-hidden="true"><span>Una vieja casona en O'Higgins, una misma vocación</span></h2>
       <p>Veterinaria Los Andes nació en 1982 en calle O'Higgins, en una casona de grandes durmientes ferroviarios. Pasamos tiempos difíciles y salimos adelante gracias al esfuerzo de sus fundadores.</p>
       <p>Entre durmientes, plantas y una colección de huesos y curiosidades que muchos niños de Los Andes recuerdan, seguimos atendiendo con el mismo trato cercano de siempre.</p>
       <p class="cita">"Brindar atención veterinaria de primer nivel a mascotas y animales en general."</p>
-      <div class="hito"><figure class="hito-foto"><a href="https://www.instagram.com/veterinarialosandes/" target="_blank" rel="noopener"><img src="img/condor-2013.jpg" alt="Cóndor andino en recuperación en Veterinaria Los Andes, 2013" loading="lazy"></a><figcaption>Uno de los cóndores en recuperación · Foto de nuestro Instagram</figcaption></figure><div class="hito-txt"><span class="hito-anio">2013</span><p>En agosto de 2013 aparecieron <b>19 cóndores envenenados</b> en la ruta internacional, en Los Andes. <b>18 se recuperaron en nuestra clínica</b> y en el Zoológico Metropolitano, y volvieron a volar sobre la cordillera. <a href="https://www.sag.gob.cl/noticias/minagri-libero-exitosamente-condores-rescatados-en-los-andes" target="_blank" rel="noopener">Noticia del SAG</a> · <a href="http://www.losandesonline.cl/noticias/22654/condores-intoxicados-volvieron-a-alzar-su-vuelo-por-la-majestuosa-cordillera.html" target="_blank" rel="noopener">Los Andes Online</a></p></div></div>
+      <div class="hito"><figure class="hito-foto"><a href="img/condor-2013.jpg" class="sin-salto"><img class="zoom" src="img/condor-2013.jpg" alt="Cóndor andino en recuperación en Veterinaria Los Andes, 2013" loading="lazy"></a><figcaption>Uno de los cóndores en recuperación · Foto de <a href="https://www.instagram.com/veterinarialosandes/" target="_blank" rel="noopener">nuestro Instagram</a></figcaption></figure><div class="hito-txt"><span class="hito-anio">2013</span><p>En agosto de 2013 aparecieron <b>19 cóndores envenenados</b> en la ruta internacional, en Los Andes. <b>18 se recuperaron en nuestra clínica</b> y en el Zoológico Metropolitano, y volvieron a volar sobre la cordillera. <a href="https://www.sag.gob.cl/noticias/minagri-libero-exitosamente-condores-rescatados-en-los-andes" target="_blank" rel="noopener">Noticia del SAG</a> · <a href="http://www.losandesonline.cl/noticias/22654/condores-intoxicados-volvieron-a-alzar-su-vuelo-por-la-majestuosa-cordillera.html" target="_blank" rel="noopener">Los Andes Online</a></p></div></div>
     </div>
   </div>
 </section>
@@ -274,7 +405,7 @@ footer a{color:#fff}
   <div class="cont">
     <div class="titulo rev">
       <small>Servicios</small>
-      <h2>Todo lo que tu mascota necesita</h2>
+      <h2 class="con-logo"><img class="logo-tit" src="img/logo-marca.png" alt="" aria-hidden="true"><span>Todo lo que tu mascota necesita</span></h2>
       <p>Perros, gatos, conejos, exóticos y, a veces, fauna silvestre.</p>
     </div>
     <div class="servicios">
@@ -299,7 +430,7 @@ footer a{color:#fff}
   <div class="cont">
     <div class="titulo rev">
       <small style="color:var(--celeste)">Equipo</small>
-      <h2>Nuestro equipo</h2>
+      <h2 class="con-logo"><img class="logo-tit" src="img/logo-marca.png" alt="" aria-hidden="true"><span>Nuestro equipo</span></h2>
       <p>Más de cuatro décadas acompañando a las familias de Los Andes, ahora con un equipo más grande.</p>
     </div>
     <div class="staff">
@@ -326,7 +457,7 @@ footer a{color:#fff}
       </div>
     </div>
     <div class="dos franja">
-      <img class="foto-equipo rev izq" src="img/equipo-akita.jpg" alt="El Dr. Savard y su equipo atendiendo a un cachorro akita">
+      <img class="foto-equipo rev izq zoom" src="img/equipo-akita.jpg" alt="El Dr. Savard y su equipo atendiendo a un cachorro akita">
       <div class="tarjeta rev der">
         <h3>Horario de la clínica</h3>
         <ul class="horas">
@@ -342,16 +473,16 @@ footer a{color:#fff}
 
 <section class="panel gris" id="galeria">
   <div class="cont">
-    <div class="titulo rev"><small>Galería</small><h2>Nuestros pacientes</h2></div>
+    <div class="titulo rev"><small>Galería</small><h2 class="con-logo"><img class="logo-tit" src="img/logo-marca.png" alt="" aria-hidden="true"><span>Nuestros pacientes</span></h2></div>
     <div class="galeria">
-      <div class="g1 rev" style="background-image:url('img/galeria1.jpg')"></div>
-      <div class="rev d1" style="background-image:url('img/galeria6.jpg')"></div>
-      <div class="rev d2" style="background-image:url('img/galeria5.jpg')"></div>
-      <div class="rev d1" style="background-image:url('img/galeria3.jpg')"></div>
-      <div class="rev d2" style="background-image:url('img/galeria4.jpg')"></div>
-      <div class="g4 rev d3" style="background-image:url('img/vet-letras.jpg')"></div>
-      <div class="rev d1" style="background-image:url('img/galeria2.jpg')"></div>
-      <div class="rev d2" style="background-image:url('img/galeria7.jpg')"></div>
+      <div class="g1 rev zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/galeria1.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/galeria1.jpg')"></div>
+      <div class="rev d1 zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/galeria6.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/galeria6.jpg')"></div>
+      <div class="rev d2 zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/galeria5.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/galeria5.jpg')"></div>
+      <div class="rev d1 zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/galeria3.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/galeria3.jpg')"></div>
+      <div class="rev d2 zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/galeria4.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/galeria4.jpg')"></div>
+      <div class="g4 rev d3 zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/vet-letras.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/vet-letras.jpg')"></div>
+      <div class="rev d1 zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/galeria2.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/galeria2.jpg')"></div>
+      <div class="rev d2 zoom" role="button" tabindex="0" aria-label="Ver foto en grande" data-src="img/galeria7.jpg" data-alt="Paciente de Veterinaria Los Andes" style="background-image:url('img/galeria7.jpg')"></div>
     </div>
   </div>
 </section>
@@ -360,7 +491,7 @@ footer a{color:#fff}
   <div class="cont">
     <div class="reserva rev">
       <div>
-        <h2>Reserva tu consulta</h2>
+        <h2 class="con-logo"><img class="logo-tit" src="img/logo-marca.png" alt="" aria-hidden="true"><span>Reserva tu consulta</span></h2>
         <p>Elige veterinario, día y hora. Cada consulta dura 30 minutos y las horas disponibles dependen del horario de cada veterinario. Para cirugías, peluquería u otros servicios, escríbenos por WhatsApp.</p>
         <p class="nota-urg"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Si es una urgencia, no reserves: llama al <a href="tel:+56974777300">+56 9 7477 7300</a>.</p>
       </div>
@@ -391,12 +522,12 @@ footer a{color:#fff}
     <div class="contacto" id="contacto">
       <div class="rev izq">
         <div class="titulo" style="text-align:left;margin:0 0 10px"><small>Contacto</small></div>
-        <h2 style="font-size:2.2rem;margin-bottom:10px">Visítanos</h2>
+        <h2 class="con-logo" style="font-size:2.2rem;margin-bottom:10px"><img class="logo-tit" src="img/logo-marca.png" alt="" aria-hidden="true"><span>Visítanos</span></h2>
         <ul class="datos">
-          <li><span><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></span><div><b>Dirección</b>O'Higgins 178, Los Andes</div></li>
-          <li><span><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><div><b>Teléfono y WhatsApp</b><a href="tel:+56974777300">+56 9 7477 7300</a></div></li>
-          <li><span><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span><div><b>Correo</b><a href="mailto:contacto@vetlosandes.cl">contacto@vetlosandes.cl</a></div></li>
-          <li><span><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/></svg></span><div><b>Instagram</b><a href="https://www.instagram.com/VETERINARIALOSANDES" target="_blank" rel="noopener">@veterinarialosandes</a></div></li>
+          <li><a class="ico-link" href="https://www.google.com/maps/search/?api=1&amp;query=Veterinaria+Los+Andes+O%27Higgins+178+Los+Andes+Chile" target="_blank" rel="noopener" aria-label="Abrir en Google Maps"><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></a><div><b>Dirección</b><a href="https://www.google.com/maps/search/?api=1&amp;query=Veterinaria+Los+Andes+O%27Higgins+178+Los+Andes+Chile" target="_blank" rel="noopener">O'Higgins 178, Los Andes</a></div></li>
+          <li><span class="ico-par"><a class="ico-link" href="tel:+56974777300" aria-label="Llamar"><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a><a class="ico-link wsp-ico" href="https://wa.me/56974777300" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp"><svg class="ic-wsp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg></a></span><div><b>Teléfono y WhatsApp</b><a href="tel:+56974777300">+56 9 7477 7300</a></div></li>
+          <li><a class="ico-link" href="mailto:contacto@vetlosandes.cl" aria-label="Enviar correo"><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></a><div><b>Correo</b><a href="mailto:contacto@vetlosandes.cl">contacto@vetlosandes.cl</a></div></li>
+          <li><a class="ico-link" href="https://www.instagram.com/veterinarialosandes/" target="_blank" rel="noopener" aria-label="Abrir Instagram"><svg class="i ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/></svg></a><div><b>Instagram</b><a href="https://www.instagram.com/VETERINARIALOSANDES" target="_blank" rel="noopener">@veterinarialosandes</a></div></li>
         </ul>
       </div>
       <div class="mapa rev der">
@@ -410,6 +541,35 @@ footer a{color:#fff}
   © <span id="anio">2026</span> Veterinaria Los Andes · O'Higgins 178, Los Andes, Chile · +56 9 7477 7300 ·
   <a href="https://www.instagram.com/VETERINARIALOSANDES" target="_blank" rel="noopener">Instagram</a>
 </footer>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Fotos" hidden>
+  <button class="lb-x" id="lbX" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  <button class="lb-nav lb-prev" id="lbPrev" aria-label="Foto anterior"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+  <figure class="lb-fig"><img id="lbImg" alt=""><figcaption><span id="lbTxt"></span><span id="lbNum"></span></figcaption></figure>
+  <button class="lb-nav lb-next" id="lbNext" aria-label="Foto siguiente"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+</div>
+
+<div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popTit" hidden>
+  <div class="pop-caja">
+    <button class="pop-x" id="popX" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="pop-cab"><img src="img/logo-marca.png" alt=""><div><h3 id="popTit">Únete a nuestra comunidad</h3><p>Recibe recordatorios de vacunas, ofertas y novedades de Veterinaria Los Andes.</p></div></div>
+    <form id="fPop" novalidate>
+      <div class="dos-campos">
+        <label class="campo">Tu nombre<input name="nombre" autocomplete="name" required></label>
+        <label class="campo">WhatsApp<input name="fono" type="tel" autocomplete="tel" placeholder="+56 9 ..."></label>
+      </div>
+      <label class="campo">Correo<input name="correo" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.cl"></label>
+      <div class="dos-campos">
+        <label class="campo">Nombre de tu mascota<input name="mascota"></label>
+        <label class="campo">Especie<select name="especie"><option>Perro</option><option>Gato</option><option>Conejo</option><option>Otro</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" name="acepta" value="si" required><span>Acepto recibir ofertas, recordatorios e información de Veterinaria Los Andes por correo y WhatsApp. Puedo darme de baja cuando quiera.</span></label>
+      <button class="btn" type="submit" id="popBtn">Inscribirme</button>
+      <button class="pop-no" type="button" id="popNo">Ahora no</button>
+      <p class="rmsg" id="popMsg" role="status"></p>
+    </form>
+  </div>
+</div>
 
 <a class="wsp" href="https://wa.me/56974777300" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
   <svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.7-.1 1.3z"/></svg>
@@ -475,6 +635,60 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
     else{rMsg.className='rmsg err';rMsg.textContent=j.error||'Esa hora ya no está disponible. Elige otra.';pintarHoras()}}
   catch(e){rMsg.className='rmsg err';rMsg.textContent='No pudimos reservar. Escríbenos por WhatsApp.';rMsg.append(document.createElement('br'),aviso)}
   rBtn.disabled=false;rBtn.textContent='Confirmar reserva'});
+
+// ===== Miko =====
+(function(){const m=document.getElementById('miko');if(!m)return;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sentar=()=>{m.classList.remove('camina');m.classList.add('sentado');setTimeout(()=>m.classList.add('habla'),450)};
+  if(reduce){sentar();return}
+  setTimeout(()=>{const r=m.getBoundingClientRect();m.style.setProperty('--dx',(innerWidth-r.left+40)+'px');
+    m.classList.add('camina');setTimeout(sentar,2850)},700);
+  document.getElementById('mikoCuerpo').addEventListener('click',()=>{if(!m.classList.contains('sentado'))return;
+    m.classList.add('feliz','habla');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('feliz'),1500)});
+})();
+
+// ===== Fotos en grande =====
+(function(){const fotos=[...document.querySelectorAll('.zoom')];if(!fotos.length)return;
+  const lb=document.getElementById('lb'),img=document.getElementById('lbImg'),txt=document.getElementById('lbTxt'),num=document.getElementById('lbNum');
+  let i=0,ultimo=null;
+  const src=el=>el.dataset.src||el.currentSrc||el.src,alt=el=>el.dataset.alt||el.alt||'';
+  function ver(n){i=(n+fotos.length)%fotos.length;const el=fotos[i];img.src=src(el);img.alt=alt(el);txt.textContent=alt(el);num.textContent=(i+1)+' / '+fotos.length;
+    img.style.animation='none';img.offsetWidth;img.style.animation=''}
+  function abrir(n){ultimo=document.activeElement;lb.hidden=false;document.body.style.overflow='hidden';ver(n);document.getElementById('lbX').focus()}
+  function cerrar(){lb.hidden=true;document.body.style.overflow='';if(ultimo)ultimo.focus()}
+  fotos.forEach((el,n)=>{el.addEventListener('click',e=>{e.preventDefault();abrir(n)});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();abrir(n)}})});
+  img.onclick=()=>ver(i+1);
+  document.getElementById('lbNext').onclick=()=>ver(i+1);document.getElementById('lbPrev').onclick=()=>ver(i-1);
+  document.getElementById('lbX').onclick=cerrar;
+  lb.addEventListener('click',e=>{if(e.target===lb)cerrar()});
+  addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')cerrar();if(e.key==='ArrowRight')ver(i+1);if(e.key==='ArrowLeft')ver(i-1)});
+  let x0=null;lb.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+  lb.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>50)ver(i+(dx<0?1:-1));x0=null});
+})();
+
+// ===== Pop-up de inscripción =====
+(function(){const pop=document.getElementById('pop'),f=document.getElementById('fPop'),msg=document.getElementById('popMsg'),btn=document.getElementById('popBtn');
+  const CLAVE='vla_inscripcion',DIAS=30;
+  try{const v=JSON.parse(localStorage.getItem(CLAVE)||'null');if(v&&(v.estado==='ok'||Date.now()-v.t<DIAS*864e5))return}catch(e){}
+  const guardar=estado=>{try{localStorage.setItem(CLAVE,JSON.stringify({estado,t:Date.now()}))}catch(e){}};
+  const cerrar=estado=>{pop.hidden=true;document.body.style.overflow='';guardar(estado)};
+  const mostrar=()=>{if(!document.getElementById('lb').hidden)return setTimeout(mostrar,4000);pop.hidden=false;document.body.style.overflow='hidden'};
+  fetch(RESERVAS_API+'?accion=version').then(r=>r.json()).then(j=>{if(j&&j.suscripcion)setTimeout(mostrar,5200)}).catch(()=>{});
+  document.getElementById('popX').onclick=()=>cerrar('cerrado');document.getElementById('popNo').onclick=()=>cerrar('cerrado');
+  pop.addEventListener('click',e=>{if(e.target===pop)cerrar('cerrado')});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)cerrar('cerrado')});
+  f.addEventListener('submit',async e=>{e.preventDefault();msg.className='rmsg';
+    const d=Object.fromEntries(new FormData(f));d.tipo='suscripcion';d.acepta=d.acepta==='si'?'si':'no';
+    if(!(d.nombre||'').trim()||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo||'')){msg.className='rmsg err';msg.textContent='Escribe tu nombre y un correo válido.';return}
+    if(d.acepta!=='si'){msg.className='rmsg err';msg.textContent='Marca la casilla para aceptar recibir información.';return}
+    btn.disabled=true;btn.textContent='Enviando…';
+    try{const r=await fetch(RESERVAS_API,{method:'POST',body:JSON.stringify(d)});const j=await r.json();
+      if(j.ok){guardar('ok');f.innerHTML='<p class="rmsg ok" style="font-size:1.05rem">¡Gracias'+(d.nombre?', '+d.nombre.trim().split(' ')[0].replace(/[<>&"]/g,''):'')+'! Ya estás inscrito. Revisa tu correo: te enviamos un mensaje de bienvenida.</p>';setTimeout(()=>cerrar('ok'),3500);return}
+      msg.className='rmsg err';msg.textContent=j.error||'No pudimos inscribirte. Intenta de nuevo.'}
+    catch(err){msg.className='rmsg err';msg.textContent='No pudimos inscribirte. Revisa tu conexión e intenta de nuevo.'}
+    btn.disabled=false;btn.textContent='Inscribirme'});
+})();
 
 document.getElementById('anio').textContent=new Date().getFullYear();
 </script>
