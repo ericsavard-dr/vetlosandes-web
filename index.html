@@ -109,6 +109,14 @@ header.solido .menu-btn{color:var(--verde)}
 .tarjeta{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:var(--radio);padding:36px}
 .tarjeta h3{font-size:1.6rem;margin-bottom:12px}
 .tarjeta p{color:#d6e6f3}
+.staff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-bottom:26px}
+.persona{display:flex;flex-direction:column}
+.persona img{height:240px;width:100%;object-fit:contain;object-position:bottom;margin-bottom:16px;filter:drop-shadow(0 12px 20px rgba(0,0,0,.35))}
+.cargo{color:var(--celeste)!important;font-weight:600;margin-bottom:8px}
+.horas.mini{margin-top:auto;padding-top:10px;font-size:.92rem}
+.nota-mini{margin-top:auto;padding-top:10px;font-size:.92rem;opacity:.85}
+.franja{align-items:stretch}.franja .foto-equipo{margin:0;height:100%;max-height:360px;min-height:260px;object-fit:cover;object-position:center 40%}
+@media (max-width:900px){.staff{grid-template-columns:1fr}}
 .doc{display:flex;gap:18px;align-items:flex-end}.doc img{width:120px;flex:none;filter:drop-shadow(0 10px 20px rgba(0,0,0,.35))}
 .doc2{margin-top:18px;padding-top:16px;border-top:1px dashed rgba(255,255,255,.25)}
 .foto-equipo{margin-top:22px;border-radius:16px;width:100%;height:240px;object-fit:cover}
@@ -271,23 +279,40 @@ footer a{color:#fff}
 <section class="panel verde" id="equipo">
   <div class="cont">
     <div class="titulo rev">
-      <small style="color:var(--celeste)">Equipo y horario</small>
-      <h2>Te atiende quien conoce el valle</h2>
-      <p>Más de cuatro décadas acompañando a las familias de Los Andes.</p>
+      <small style="color:var(--celeste)">Equipo</small>
+      <h2>Nuestro equipo</h2>
+      <p>Más de cuatro décadas acompañando a las familias de Los Andes, ahora con un equipo más grande.</p>
     </div>
-    <div class="dos">
-      <div class="tarjeta rev izq">
-        <div class="doc"><img src="img/dr-eric.png" alt="Ilustración del Dr. Eric Savard"><div>
+    <div class="staff">
+      <div class="tarjeta persona rev d1">
+        <img src="img/dr-eric.png" alt="Ilustración del Dr. Eric Savard">
         <h3>Dr. Eric Savard</h3>
-        <p>Médico veterinario y fundador. Atiende personalmente en Los Andes desde 1982.</p></div></div>
-        <div class="doc2"><h3>Dra. Arlette Borie</h3><p>Médica veterinaria del equipo de Veterinaria Los Andes.</p></div>
-        <img class="foto-equipo" src="img/equipo-akita.jpg" alt="El Dr. Savard y su equipo atendiendo a un cachorro akita">
+        <p class="cargo">Médico veterinario · Fundador</p>
+        <p>Atiende en Los Andes desde 1982.</p>
+        <ul class="horas mini"><li><span>Lun a vie</span><span>09:00–13:00 · 14:00–18:00</span></li><li><span>Sábado</span><span>09:00–13:00</span></li></ul>
       </div>
+      <div class="tarjeta persona rev d2">
+        <img src="img/dra-arlette.png" alt="Ilustración de la Dra. Arlette Borie">
+        <h3>Dra. Arlette Borie</h3>
+        <p class="cargo">Médica veterinaria</p>
+        <p>Atiende consultas de lunes a sábado.</p>
+        <ul class="horas mini"><li><span>Lun a vie</span><span>13:00–20:00</span></li><li><span>Sábado</span><span>16:00–20:00</span></li></ul>
+      </div>
+      <div class="tarjeta persona rev d3">
+        <img src="img/raul.png" alt="Ilustración de Raúl, traumatólogo y cirujano">
+        <h3>Raúl</h3>
+        <p class="cargo">Traumatólogo y cirujano</p>
+        <p>Cirugías y traumatología en nuestro pabellón. Sin horario fijo: coordinamos la hora contigo.</p>
+        <p class="nota-mini">Para evaluar un caso, escríbenos por WhatsApp.</p>
+      </div>
+    </div>
+    <div class="dos franja">
+      <img class="foto-equipo rev izq" src="img/equipo-akita.jpg" alt="El Dr. Savard y su equipo atendiendo a un cachorro akita">
       <div class="tarjeta rev der">
-        <h3>Horario</h3>
+        <h3>Horario de la clínica</h3>
         <ul class="horas">
-          <li><span>Lunes a viernes</span><span>09:00–13:00 · 14:00–18:00</span></li>
-          <li><span>Sábado</span><span>09:00–13:00</span></li>
+          <li><span>Lunes a viernes</span><span>09:00–20:00</span></li>
+          <li><span>Sábado</span><span>09:00–13:00 · 16:00–20:00</span></li>
           <li><span>Domingo y festivos</span><span>Cerrado</span></li>
         </ul>
         <div class="urg">🚨 Urgencias: horario flexible. Llama o escribe al +56 9 7477 7300.</div>
@@ -317,7 +342,7 @@ footer a{color:#fff}
     <div class="reserva rev">
       <div>
         <h2>Reserva tu consulta</h2>
-        <p>Elige veterinario, día y hora. Cada consulta dura 30 minutos. Para cirugías, peluquería u otros servicios, escríbenos por WhatsApp.</p>
+        <p>Elige veterinario, día y hora. Cada consulta dura 30 minutos y las horas disponibles dependen del horario de cada veterinario. Para cirugías, peluquería u otros servicios, escríbenos por WhatsApp.</p>
         <p class="nota-urg">🚨 Si es una urgencia, no reserves: llama al <a href="tel:+56974777300">+56 9 7477 7300</a>.</p>
       </div>
       <form id="fReserva" class="freserva" novalidate>
@@ -394,20 +419,21 @@ const prueba=new Image();prueba.onload=()=>document.getElementById('fondo').clas
 // Cuando esté listo el Google Apps Script, pega aquí su URL (termina en /exec).
 const RESERVAS_API='https://script.google.com/macros/s/AKfycby4n3rGLLO6rFHIG9yQLbvT-X_MTYdn8NcSyFuOwx1yq1DHap20Y3evJR--HT1EzsfF/exec';
 const CLINICA_WSP='56974777300';
-const HORARIO={1:[['09:00','13:00'],['14:00','18:00']],2:[['09:00','13:00'],['14:00','18:00']],3:[['09:00','13:00'],['14:00','18:00']],4:[['09:00','13:00'],['14:00','18:00']],5:[['09:00','13:00'],['14:00','18:00']],6:[['09:00','13:00']]};
+const H_ERIC=[['09:00','13:00'],['14:00','18:00']],H_ARL=[['13:00','20:00']];
+const HORARIOS={'Eric Savard':{1:H_ERIC,2:H_ERIC,3:H_ERIC,4:H_ERIC,5:H_ERIC,6:[['09:00','13:00']]},'Arlette Borie':{1:H_ARL,2:H_ARL,3:H_ARL,4:H_ARL,5:H_ARL,6:[['16:00','20:00']]}};
 const fR=document.getElementById('fReserva'),rFecha=document.getElementById('rFecha'),rHoras=document.getElementById('rHoras'),rMsg=document.getElementById('rMsg'),rBtn=document.getElementById('rBtn');
 let horaSel='';
 const pad=n=>String(n).padStart(2,'0');
 const hoyLocal=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 rFecha.min=hoyLocal();
-function bloques(fecha){const [y,m,d]=fecha.split('-').map(Number);const dia=new Date(y,m-1,d).getDay();const out=[];
-  (HORARIO[dia]||[]).forEach(([a,b])=>{let [h,mi]=a.split(':').map(Number);const [hb,mb]=b.split(':').map(Number);
+function bloques(fecha,vet){const [y,m,d]=fecha.split('-').map(Number);const dia=new Date(y,m-1,d).getDay();const out=[];
+  ((HORARIOS[vet]||{})[dia]||[]).forEach(([a,b])=>{let [h,mi]=a.split(':').map(Number);const [hb,mb]=b.split(':').map(Number);
     while(h*60+mi+30<=hb*60+mb){out.push(pad(h)+':'+pad(mi));mi+=30;if(mi>=60){h++;mi-=60}}});return out}
 async function ocupadas(vet,fecha){if(!RESERVAS_API)return[];
   try{const r=await fetch(RESERVAS_API+'?vet='+encodeURIComponent(vet)+'&fecha='+fecha);const j=await r.json();return j.ocupadas||[]}catch(e){return[]}}
 async function pintarHoras(){horaSel='';const fecha=rFecha.value;rHoras.innerHTML='';
   if(!fecha){rHoras.innerHTML='<p class="ayuda">Elige un día para ver las horas.</p>';return}
-  const lista=bloques(fecha);if(!lista.length){rHoras.innerHTML='<p class="ayuda">Ese día no atendemos consultas. Prueba otro día.</p>';return}
+  const lista=bloques(fecha,fR.vet.value);if(!lista.length){rHoras.innerHTML='<p class="ayuda">Ese día no atendemos consultas. Prueba otro día.</p>';return}
   rHoras.innerHTML='<p class="ayuda">Buscando horas libres…</p>';
   const vet=fR.vet.value,occ=await ocupadas(vet,fecha);const ahora=new Date();
   rHoras.innerHTML='';lista.forEach(h=>{const b=document.createElement('button');b.type='button';b.textContent=h;
