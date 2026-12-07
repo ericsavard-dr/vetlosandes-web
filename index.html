@@ -90,7 +90,8 @@ header.solido .menu-btn{color:var(--verde)}
   display:grid;place-items:center;text-align:center;font-family:Fraunces,serif;font-size:1.05rem;line-height:1.1;box-shadow:var(--sombra);animation:gira 18s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
 .historia .libretas{position:absolute;left:-28px;bottom:-40px;width:42%;border-radius:18px;border:6px solid #fff;box-shadow:var(--sombra);transform:rotate(-4deg)}
-.hito{display:flex;gap:16px;align-items:flex-start;margin-top:22px;background:var(--arena);border-radius:18px;padding:18px 20px}
+.hito{display:flex;flex-direction:column;gap:14px;margin-top:22px;background:var(--arena);border-radius:18px;padding:18px 20px}
+.hito-txt{display:flex;gap:16px;align-items:flex-start}.hito-foto{margin:0}.hito-foto img{display:block;width:100%;max-height:340px;object-fit:cover;object-position:center 35%;border-radius:14px;transition:transform .4s}.hito-foto a{display:block;overflow:hidden;border-radius:14px}.hito-foto a:hover img{transform:scale(1.04)}.hito-foto figcaption{font-size:.8rem;color:#5b6675;margin-top:6px}
 .hito-anio{font-family:Fraunces,serif;font-size:1.6rem;font-weight:700;color:var(--verde);line-height:1}
 .hito p{margin:0!important;font-size:.98rem!important}.hito a{color:var(--verde-2);font-weight:600}
 .historia h2{font-size:clamp(2rem,4vw,2.8rem);margin-bottom:20px}
@@ -257,7 +258,7 @@ footer a{color:#fff}
       <p>Veterinaria Los Andes nació en 1982 en calle O'Higgins, en una casona de grandes durmientes ferroviarios. Pasamos tiempos difíciles y salimos adelante gracias al esfuerzo de sus fundadores.</p>
       <p>Entre durmientes, plantas y una colección de huesos y curiosidades que muchos niños de Los Andes recuerdan, seguimos atendiendo con el mismo trato cercano de siempre.</p>
       <p class="cita">"Brindar atención veterinaria de primer nivel a mascotas y animales en general."</p>
-      <div class="hito"><span class="hito-anio">2013</span><p>En agosto de 2013 aparecieron <b>19 cóndores envenenados</b> en la ruta internacional, en Los Andes. <b>18 se recuperaron en nuestra clínica</b> y en el Zoológico Metropolitano, y volvieron a volar sobre la cordillera. <a href="https://www.sag.gob.cl/noticias/minagri-libero-exitosamente-condores-rescatados-en-los-andes" target="_blank" rel="noopener">Noticia del SAG</a> · <a href="http://www.losandesonline.cl/noticias/22654/condores-intoxicados-volvieron-a-alzar-su-vuelo-por-la-majestuosa-cordillera.html" target="_blank" rel="noopener">Los Andes Online</a></p></div>
+      <div class="hito"><figure class="hito-foto"><a href="https://www.instagram.com/veterinarialosandes/" target="_blank" rel="noopener"><img src="img/condor-2013.jpg" alt="Cóndor andino en recuperación en Veterinaria Los Andes, 2013" loading="lazy"></a><figcaption>Uno de los cóndores en recuperación · Foto de nuestro Instagram</figcaption></figure><div class="hito-txt"><span class="hito-anio">2013</span><p>En agosto de 2013 aparecieron <b>19 cóndores envenenados</b> en la ruta internacional, en Los Andes. <b>18 se recuperaron en nuestra clínica</b> y en el Zoológico Metropolitano, y volvieron a volar sobre la cordillera. <a href="https://www.sag.gob.cl/noticias/minagri-libero-exitosamente-condores-rescatados-en-los-andes" target="_blank" rel="noopener">Noticia del SAG</a> · <a href="http://www.losandesonline.cl/noticias/22654/condores-intoxicados-volvieron-a-alzar-su-vuelo-por-la-majestuosa-cordillera.html" target="_blank" rel="noopener">Los Andes Online</a></p></div></div>
     </div>
   </div>
 </section>
