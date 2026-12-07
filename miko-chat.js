@@ -149,7 +149,7 @@ async function resultado(r){limpiarOps();const desde=log.children.length;
   if(r.nivel==='consulta'&&!r.causas)msgs.push('Puedes reservar tu hora aquí mismo.');
   await miko(msgs);
   const primero=log.children[desde];if(primero)setTimeout(()=>{log.scrollTop=primero.offsetTop-12},60);
-  const texto='Hola, Miko me recomendó contactarlos. '+resumen()+'. Resultado: '+r.titulo+'.';
+  const texto='Hola, les escribo desde la página web de Veterinaria Los Andes. Miko me recomendó contactarlos. '+resumen()+'. Resultado: '+r.titulo+'.';
   const wsp='https://wa.me/'+WSP+'?text='+encodeURIComponent(texto);
   if(r.nivel==='urg'){enlace('Llamar ahora '+FONO,TEL,'urg');enlace('Avisar por WhatsApp',wsp,'owsp',true)}
   else if(r.nivel==='hoy'){enlace('Escribir por WhatsApp',wsp,'owsp',true);enlace('Llamar '+FONO,TEL,'');boton('Reservar consulta',()=>reservar(r),'')}
