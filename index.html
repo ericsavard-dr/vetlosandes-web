@@ -20,6 +20,9 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
+html{overflow-x:hidden}
+html,body{overflow-x:clip;max-width:100%}
+.hero,.panel{overflow-x:clip}
 body{font-family:Inter,system-ui,sans-serif;color:var(--tinta);background:var(--crema);line-height:1.6;overflow-x:hidden}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.15;font-weight:700}
 a{color:inherit}
@@ -215,15 +218,16 @@ footer a{color:#fff}
 .hero-in{position:relative}
 .miko{position:absolute;right:0;bottom:-30px;width:230px;z-index:3;pointer-events:none}
 .miko-cuerpo{position:relative;cursor:pointer;pointer-events:auto}
-.miko-mov{opacity:0;transform:translateX(var(--dx,120vw))}
+.miko-mov{position:relative;opacity:0}
 .miko-img{width:100%;height:auto;transform-origin:50% 100%;filter:drop-shadow(0 18px 18px rgba(0,0,0,.4))}
-.miko.camina .miko-mov{opacity:1;animation:miko-avanza 2.8s cubic-bezier(.25,.1,.35,1) forwards}
-.miko.camina .miko-img{animation:trote .42s ease-in-out infinite}
-@keyframes miko-avanza{from{transform:translateX(var(--dx,120vw))}to{transform:translateX(0)}}
-@keyframes trote{0%,100%{transform:translateY(0) rotate(-3deg) scaleY(.97)}25%{transform:translateY(-16px) rotate(0) scaleY(1.03)}50%{transform:translateY(0) rotate(3deg) scaleY(.97)}75%{transform:translateY(-16px) rotate(0) scaleY(1.03)}}
-.miko.sentado .miko-mov{opacity:1;transform:none}
+.miko-paso{position:absolute;right:-30px;bottom:0;width:290px;aspect-ratio:325/276;background:url(img/miko-camina.webp) 0 0/1200% 100% no-repeat;filter:drop-shadow(0 16px 14px rgba(0,0,0,.4));opacity:0}
+.miko.camina .miko-mov{opacity:1}
+.miko.camina .miko-paso{opacity:1}
+.miko.camina .miko-img{opacity:0}
+.miko.sentado .miko-mov{opacity:1}
+.miko.sentado .miko-paso{display:none}
 .miko.sentado .miko-img{animation:sentarse .7s cubic-bezier(.3,1.6,.5,1) both,respira 2.6s ease-in-out .7s infinite,ladea 6s ease-in-out 2s infinite}
-@keyframes sentarse{0%{transform:translateY(-10px) scaleY(1.05)}45%{transform:translateY(4px) scaleY(.92) scaleX(1.04)}100%{transform:none}}
+@keyframes sentarse{0%{opacity:0;transform:translateY(-8px) scaleY(1.05)}30%{opacity:1}55%{transform:translateY(4px) scaleY(.93) scaleX(1.04)}100%{transform:none}}
 @keyframes respira{50%{scale:1.012 1.02}}
 @keyframes ladea{0%,72%,100%{rotate:0deg}80%,92%{rotate:-4deg}}
 .miko.feliz .miko-img{animation:salto .5s cubic-bezier(.3,1.4,.5,1) 2}
@@ -233,8 +237,10 @@ footer a{color:#fff}
 .miko-globo::after{content:"";position:absolute;right:-10px;bottom:6px;border:10px solid transparent;border-left-color:#fff;border-bottom:0}
 .miko.habla .miko-globo{opacity:1;transform:none}
 @media (max-width:900px){
-  .miko{position:relative;right:auto;bottom:auto;margin:24px 0 0 auto;width:118px}
-  .miko-globo{right:112px;top:14px;width:175px;font-size:.88rem}
+  .miko{position:relative;right:auto;bottom:auto;margin:20px auto 0 0;width:118px}
+  .miko-globo{right:auto;left:122px;top:14px;width:175px;font-size:.88rem;border-radius:20px 20px 20px 4px;transform-origin:0 100%}
+  .miko-globo::after{right:auto;left:-10px;border-left-color:transparent;border-right-color:#fff}
+  .miko-paso{width:150px;right:-14px}
 }
 /* ===== Doctores entrando ===== */
 .persona img{transform-origin:50% 100%}
@@ -327,7 +333,7 @@ footer a{color:#fff}
     </div>
     <div class="miko" id="miko" aria-live="polite">
       <div class="miko-globo" id="mikoGlobo">¡Bienvenido a Veterinaria Los Andes! <b>Soy Miko.</b></div>
-      <div class="miko-cuerpo" id="mikoCuerpo"><div class="miko-mov"><img class="miko-img" src="img/miko.webp" alt="Miko, la mascota de Veterinaria Los Andes" width="460" height="797"></div></div>
+      <div class="miko-cuerpo" id="mikoCuerpo"><div class="miko-mov"><div class="miko-paso" id="mikoPaso" aria-hidden="true"></div><img class="miko-img" src="img/miko.webp" alt="Miko, la mascota de Veterinaria Los Andes" width="460" height="797"></div></div>
     </div>
   </div>
   <div class="scroll">Desliza ↓</div>
@@ -594,11 +600,17 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
 
 // ===== Miko =====
 (function(){const m=document.getElementById('miko');if(!m)return;
+  const mov=m.querySelector('.miko-mov'),paso=document.getElementById('mikoPaso');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sentar=()=>{m.classList.remove('camina');m.classList.add('sentado');setTimeout(()=>m.classList.add('habla'),450)};
-  if(reduce){sentar();return}
-  setTimeout(()=>{const r=m.getBoundingClientRect();m.style.setProperty('--dx',(innerWidth-r.left+40)+'px');
-    m.classList.add('camina');setTimeout(sentar,2850)},700);
+  if(reduce||!mov.animate){sentar();return}
+  const caminar=()=>{const r=m.getBoundingClientRect();const dx=Math.max(innerWidth-r.left+40,260);
+    const dur=Math.max(1800,dx/0.2);let f=0;
+    m.classList.add('camina');
+    const reloj=setInterval(()=>{f=(f+1)%12;paso.style.backgroundPosition=(f*100/11)+'% 0'},80);
+    const an=mov.animate([{transform:'translateX('+dx+'px)'},{transform:'translateX(0)'}],{duration:dur,easing:'cubic-bezier(.2,0,.45,1)'});
+    an.onfinish=()=>{clearInterval(reloj);sentar()}};
+  const pre=new Image();pre.onload=()=>setTimeout(caminar,500);pre.onerror=sentar;pre.src='img/miko-camina.webp';
   document.getElementById('mikoCuerpo').addEventListener('click',()=>{if(!m.classList.contains('sentado'))return;
     m.classList.remove('feliz');void m.offsetWidth;m.classList.add('feliz','habla');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('feliz'),1100)});
 })();
