@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veterinaria Los Andes · Desde 1982 en Los Andes, Chile</title>
+<meta name="description" content="Clínica Veterinaria Los Andes: más de 40 años cuidando a tus mascotas con atención profesional y confiable en el Valle del Aconcagua.">
+<meta property="og:title" content="Veterinaria Los Andes">
+<meta property="og:description" content="Más de 40 años al servicio de tu mascota. O'Higgins 178, Los Andes.">
+<meta property="og:image" content="img/fachada.jpg">
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --verde:#0f2a4a; --verde-2:#1f63a8; --crema:#f4f6f9; --arena:#e3f1fb;
+  --terracota:#f07c1e; --tinta:#16202b; --gris:#5e6b78; --celeste:#8fcdf0; --blanco:#fff;
+  --radio:22px; --sombra:0 20px 50px -20px rgba(20,40,35,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;color:var(--tinta);background:var(--crema);line-height:1.6;overflow-x:hidden}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.15;font-weight:700}
+a{color:inherit}
+img{max-width:100%;display:block}
+
+/* Fondo fijo (funciona también en tablets y celulares) */
+.fondo{position:fixed;inset:0;z-index:-1;
+  background:
+    linear-gradient(90deg,rgba(12,28,48,.78) 0%,rgba(12,28,48,.35) 55%,rgba(12,28,48,.1) 100%),
+    linear-gradient(180deg,rgba(12,28,48,.55) 0%,rgba(12,28,48,.25) 45%,rgba(12,28,48,.7) 100%),
+    url("img/fachada.jpg") center/cover no-repeat,
+    linear-gradient(160deg,#8fb3c9 0%,#d9c7a8 60%,#b98d5f 100%);}
+.fondo svg{position:absolute;bottom:0;left:0;width:100%;height:45%;opacity:.9}
+.fondo.con-foto svg{display:none}
+
+/* Menú */
+header{position:fixed;top:0;left:0;right:0;z-index:50;transition:.35s}
+header.solido{background:rgba(247,241,230,.95);backdrop-filter:blur(8px);box-shadow:0 4px 20px -10px rgba(0,0,0,.25)}
+.nav{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:16px 24px}
+.logo{font-family:Fraunces,serif;font-weight:700;font-size:1.25rem;color:#fff;text-decoration:none;display:flex;gap:10px;align-items:center}
+header.solido .logo{color:var(--verde)}
+.logo-img{width:46px;height:46px;object-fit:contain;background:#fff;border-radius:50%;padding:3px}
+.links{display:flex;gap:26px;list-style:none}
+.links a{text-decoration:none;color:#fff;font-weight:500;font-size:.95rem;opacity:.9}
+header.solido .links a{color:var(--tinta)}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--terracota);color:#fff;text-decoration:none;
+  padding:13px 24px;border-radius:999px;font-weight:600;transition:transform .2s,box-shadow .2s;border:0;cursor:pointer}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 25px -10px var(--terracota)}
+.btn.claro{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.7);backdrop-filter:blur(4px)}
+.menu-btn{display:none;background:none;border:0;color:#fff;font-size:1.8rem}
+header.solido .menu-btn{color:var(--verde)}
+
+/* Portada */
+.hero{min-height:100vh;display:flex;align-items:center;color:#fff;padding:120px 24px 160px}
+.hero-in{max-width:1180px;margin:auto;width:100%}
+.etiqueta{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);
+  padding:6px 16px;border-radius:999px;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;backdrop-filter:blur(4px)}
+.hero h1{font-size:clamp(2.6rem,7vw,5.2rem);margin:22px 0 18px;max-width:14ch;text-shadow:0 4px 30px rgba(0,0,0,.3)}
+.hero p{font-size:clamp(1.05rem,2vw,1.3rem);max-width:46ch;opacity:.95}
+.hero .acciones{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}
+.scroll{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);color:#fff;opacity:.8;font-size:.8rem;text-align:center;animation:bota 2s infinite}
+@keyframes bota{50%{transform:translate(-50%,8px)}}
+
+/* Secciones que se superponen sobre el fondo */
+.panel{background:var(--crema);position:relative;border-radius:40px 40px 0 0;margin-top:-60px;padding:100px 24px;box-shadow:0 -20px 40px -20px rgba(0,0,0,.25)}
+.panel.arena{background:var(--arena)}
+.panel.gris{background:#e9edf2}
+.panel.verde{background:var(--verde);color:#fff}
+.ventana{height:55vh}
+.cont{max-width:1180px;margin:auto}
+.titulo{text-align:center;max-width:680px;margin:0 auto 56px}
+.titulo small{color:var(--verde-2);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:.8rem}
+.titulo h2{font-size:clamp(2rem,4.5vw,3.1rem);margin:10px 0 14px}
+.titulo p{color:var(--gris)}
+.verde .titulo p{color:#cfe0ee}
+
+/* Cifras flotando entre portada y primera sección */
+.cifras{max-width:1000px;margin:-150px auto 70px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;position:relative;z-index:2}
+.cifra{background:#fff;border-radius:var(--radio);padding:28px;text-align:center;box-shadow:var(--sombra)}
+.cifra b{display:block;font-family:Fraunces,serif;font-size:2.6rem;color:var(--verde)}
+.cifra span{color:var(--gris);font-size:.95rem}
+
+/* Historia */
+.historia{display:grid;grid-template-columns:1.1fr 1fr;gap:60px;align-items:center}
+.historia .foto{border-radius:28px;min-height:420px;background:linear-gradient(135deg,var(--verde-2),var(--celeste));box-shadow:var(--sombra);
+  background-size:cover;background-position:center;position:relative}
+.historia .foto .sello{position:absolute;right:-24px;bottom:-24px;background:var(--verde);color:#fff;width:130px;height:130px;border-radius:50%;
+  display:grid;place-items:center;text-align:center;font-family:Fraunces,serif;font-size:1.05rem;line-height:1.1;box-shadow:var(--sombra);animation:gira 18s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.historia .libretas{position:absolute;left:-28px;bottom:-40px;width:42%;border-radius:18px;border:6px solid #fff;box-shadow:var(--sombra);transform:rotate(-4deg)}
+.historia h2{font-size:clamp(2rem,4vw,2.8rem);margin-bottom:20px}
+.historia p{color:var(--gris);margin-bottom:16px;font-size:1.05rem}
+.cita{border-left:4px solid var(--celeste);padding:6px 0 6px 18px;font-family:Fraunces,serif;font-size:1.3rem;color:var(--verde)!important}
+
+/* Servicios */
+.servicios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+@media (max-width:900px){.servicios{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.servicios{grid-template-columns:1fr}}
+.servicio{background:#fff;border-radius:var(--radio);padding:32px 28px;box-shadow:var(--sombra);transition:transform .3s}
+.servicio:hover{transform:translateY(-6px) rotate(-.5deg)}
+.servicio .ico{font-size:2.2rem;width:64px;height:64px;border-radius:18px;background:var(--arena);display:grid;place-items:center;margin-bottom:18px}
+.servicio h3{font-size:1.3rem;margin-bottom:8px}
+.servicio p{color:var(--gris);font-size:.97rem}
+
+/* Equipo / horario */
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.tarjeta{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:var(--radio);padding:36px}
+.tarjeta h3{font-size:1.6rem;margin-bottom:12px}
+.tarjeta p{color:#d6e6f3}
+.doc{display:flex;gap:18px;align-items:flex-end}.doc img{width:120px;flex:none;filter:drop-shadow(0 10px 20px rgba(0,0,0,.35))}
+.doc2{margin-top:18px;padding-top:16px;border-top:1px dashed rgba(255,255,255,.25)}
+.foto-equipo{margin-top:22px;border-radius:16px;width:100%;height:240px;object-fit:cover}
+.horas{list-style:none;margin-top:16px}
+.horas li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed rgba(255,255,255,.25)}
+.urg{margin-top:18px;background:rgba(143,205,240,.18);border:1px solid var(--celeste);border-radius:14px;padding:14px 18px;font-weight:600}
+
+/* Galería */
+.galeria{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:200px;gap:14px}
+.galeria div{border-radius:18px;background:linear-gradient(135deg,#cfe3f3,#8fa9c4);background-size:cover;background-position:center;transition:transform .4s}
+.galeria div:hover{transform:scale(1.03)}
+.galeria .g1{grid-column:span 2;grid-row:span 2}
+.galeria .g4{grid-column:span 2}
+.galeria div{background-color:#cfdfec}
+
+/* Reservas y contacto */
+.reserva{background:linear-gradient(135deg,var(--verde),var(--verde-2));color:#fff;border-radius:32px;padding:60px;display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:center;box-shadow:var(--sombra)}
+.reserva h2{font-size:clamp(1.9rem,4vw,2.7rem);margin-bottom:12px}
+.reserva p{color:#d6e6f3}
+.reserva .acciones{display:flex;flex-direction:column;gap:12px}
+.contacto{display:grid;grid-template-columns:1fr 1.2fr;gap:40px;margin-top:70px;align-items:stretch}
+.datos li{list-style:none;display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #d5dee8}
+.datos li b{display:block}
+.mapa{border-radius:24px;overflow:hidden;min-height:340px;box-shadow:var(--sombra)}
+.mapa iframe{width:100%;height:100%;min-height:340px;border:0}
+
+
+/* Formulario de reservas */
+.reserva{align-items:start}
+.nota-urg{margin-top:16px;background:rgba(255,255,255,.1);padding:12px 16px;border-radius:12px}
+.nota-urg a{color:#fff;font-weight:600}
+.freserva{background:#fff;color:var(--tinta);border-radius:24px;padding:26px;display:grid;gap:14px}
+.freserva legend,.campo,.campo>span{font-weight:600;font-size:.9rem;color:var(--verde)}
+.campo{display:grid;gap:6px}
+.campo input,.campo select,.campo textarea{font:inherit;font-size:16px;padding:11px 14px;border:1.5px solid #cfdcea;border-radius:12px;background:#fbfdff;width:100%}
+.campo input:focus,.campo select:focus,.campo textarea:focus{outline:3px solid #bcd8f0;border-color:var(--verde-2)}
+.vets{border:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vets legend{margin-bottom:6px}
+.vets label{cursor:pointer}.vets input{position:absolute;opacity:0}
+.vets span{display:block;text-align:center;padding:12px;border:1.5px solid #cfdcea;border-radius:12px;font-weight:600}
+.vets input:checked+span{background:var(--terracota);color:#fff;border-color:var(--terracota)}
+.vets input:focus-visible+span{outline:3px solid #bcd8f0}
+.dos-campos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.horas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.horas-grid button{font:inherit;padding:10px 0;border-radius:10px;border:1.5px solid #cfdcea;background:#fbfdff;cursor:pointer;font-weight:600;color:var(--verde)}
+.horas-grid button.sel{background:var(--terracota);border-color:var(--terracota);color:#fff}
+.horas-grid button:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.ayuda{color:var(--gris);font-weight:400;font-size:.9rem;grid-column:1/-1}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:.88rem;color:var(--gris);cursor:pointer}
+.check input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--terracota)}
+.rmsg{font-weight:600;min-height:1.2em}.rmsg.ok{color:#1d7a46}.rmsg.err{color:#b3261e}
+.rmsg a{display:inline-block;margin-top:10px}
+@media (max-width:600px){.dos-campos,.vets{grid-template-columns:1fr}.freserva{padding:20px}}
+
+footer{background:var(--tinta);color:#aeb7b3;text-align:center;padding:36px 24px;font-size:.9rem}
+footer a{color:#fff}
+
+/* WhatsApp flotante */
+.wsp{position:fixed;right:22px;bottom:22px;z-index:60;width:60px;height:60px;border-radius:50%;background:#25d366;display:grid;place-items:center;
+  box-shadow:0 10px 30px -8px rgba(0,0,0,.4);animation:late 2.5s infinite}
+@keyframes late{0%,100%{box-shadow:0 0 0 0 rgba(37,211,102,.5)}50%{box-shadow:0 0 0 14px rgba(37,211,102,0)}}
+
+/* Animaciones al hacer scroll */
+.rev{opacity:0;transform:translateY(40px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
+.rev.izq{transform:translateX(-50px)}.rev.der{transform:translateX(50px)}
+.rev.ver{opacity:1;transform:none}
+.d1{transition-delay:.1s}.d2{transition-delay:.2s}.d3{transition-delay:.3s}.d4{transition-delay:.4s}
+@media (prefers-reduced-motion:reduce){.rev{opacity:1;transform:none;transition:none}*{animation:none!important}}
+
+/* Tablets y celulares */
+@media (max-width:900px){
+  .links{position:fixed;inset:70px 16px auto;flex-direction:column;background:#fff;padding:24px;border-radius:20px;box-shadow:var(--sombra);display:none}
+  .links.abierto{display:flex}.links a,header.solido .links a{color:var(--tinta)}
+  .menu-btn{display:block}.nav .btn{display:none}
+  .historia,.dos,.reserva,.contacto{grid-template-columns:1fr}
+  .cifras{grid-template-columns:1fr;margin-top:-120px;padding:0 8px}
+  .galeria{grid-template-columns:repeat(2,1fr)}
+  .reserva{padding:40px 28px}
+  .historia .foto .sello{right:12px}
+  .historia .libretas{left:12px;width:48%}
+  .historia{gap:80px}
+}
+</style>
+</head>
+<body>
+
+<div class="fondo" id="fondo" aria-hidden="true">
+  <!-- Cordillera dibujada: se oculta sola cuando está la foto de la fachada -->
+  <svg viewBox="0 0 1440 400" preserveAspectRatio="none"><path fill="#6b8597" d="M0 260 L180 120 L300 210 L470 60 L640 230 L780 110 L930 220 L1100 80 L1260 200 L1440 120 V400 H0Z"/><path fill="#fff" opacity=".85" d="M430 100 L470 60 L510 98 L490 92 L470 105 L450 94Z M1060 118 L1100 80 L1140 116 L1118 110 L1100 122 L1080 112Z"/><path fill="#3f5e55" d="M0 320 L220 230 L420 300 L640 240 L860 310 L1080 250 L1300 300 L1440 270 V400 H0Z"/></svg>
+</div>
+
+<header id="cabecera">
+  <nav class="nav">
+    <a href="#inicio" class="logo"><img src="img/logo.png" alt="" class="logo-img"> Veterinaria Los Andes</a>
+    <ul class="links" id="links">
+      <li><a href="#historia">Historia</a></li>
+      <li><a href="#servicios">Servicios</a></li>
+      <li><a href="#equipo">Equipo y horario</a></li>
+      <li><a href="#contacto">Contacto</a></li>
+    </ul>
+    <a href="#reservas" class="btn">Reservar hora</a>
+    <button class="menu-btn" id="menuBtn" aria-label="Abrir menú">☰</button>
+  </nav>
+</header>
+
+<section class="hero" id="inicio">
+  <div class="hero-in">
+    <span class="etiqueta rev">Desde 1982 · Los Andes, Chile</span>
+    <h1 class="rev d1">Más de 40 años cuidando a tu mascota</h1>
+    <p class="rev d2">Atención veterinaria cercana, confiable y profesional en el Valle del Aconcagua. Soluciones reales, sin eufemismos.</p>
+    <div class="acciones rev d3">
+      <a href="#reservas" class="btn">📅 Reservar hora</a>
+      <a href="#historia" class="btn claro">Conócenos</a>
+    </div>
+  </div>
+  <div class="scroll">Desliza ↓</div>
+</section>
+
+<section class="panel" id="historia">
+  <div class="cifras">
+    <div class="cifra rev d1"><b data-n="1982">1982</b><span>Año en que abrimos</span></div>
+    <div class="cifra rev d2"><b data-n="40" data-mas>40+</b><span>Años de experiencia</span></div>
+    <div class="cifra rev d3"><b>6</b><span>Servicios, de consultas a cirugías</span></div>
+  </div>
+  <div class="cont historia">
+    <div class="foto rev izq" style="background-image:url('img/casona.jpg'),linear-gradient(135deg,#cfe3f3,#8fa9c4)">
+      <div class="sello">Desde<br>1982</div>
+      <img class="libretas" src="img/libretas.jpg" alt="Libretas de vacunación de Veterinaria Los Andes">
+    </div>
+    <div class="rev der">
+      <div class="titulo" style="text-align:left;margin:0 0 10px"><small>Nuestra historia</small></div>
+      <h2>Una vieja casona en O'Higgins, una misma vocación</h2>
+      <p>Veterinaria Los Andes nació en 1982 en calle O'Higgins, en una casona de grandes durmientes ferroviarios. Pasamos tiempos difíciles y salimos adelante gracias al esfuerzo de sus fundadores.</p>
+      <p>Entre durmientes, plantas y una colección de huesos y curiosidades que muchos niños de Los Andes recuerdan, seguimos atendiendo con el mismo trato cercano de siempre.</p>
+      <p class="cita">"Brindar atención veterinaria de primer nivel a mascotas y animales en general."</p>
+    </div>
+  </div>
+</section>
+
+<div class="ventana" aria-hidden="true"></div>
+
+<section class="panel arena" id="servicios">
+  <div class="cont">
+    <div class="titulo rev">
+      <small>Servicios</small>
+      <h2>Todo lo que tu mascota necesita</h2>
+      <p>Perros, gatos y animales en general. Y mucho más: pregúntanos.</p>
+    </div>
+    <div class="servicios">
+      <div class="servicio rev d1"><div class="ico">🩺</div><h3>Consulta</h3><p>Control sano, diagnóstico y seguimiento de perros, gatos y otros animales.</p></div>
+      <div class="servicio rev d2"><div class="ico">💉</div><h3>Vacunación</h3><p>Calendario de vacunas y certificados sanitarios.</p></div>
+      <div class="servicio rev d3"><div class="ico">🏥</div><h3>Pabellón</h3><p>Cirugías y esterilizaciones en pabellón propio, con control postoperatorio.</p></div>
+      <div class="servicio rev d4"><div class="ico">🔬</div><h3>Laboratorio</h3><p>Exámenes para llegar rápido a un diagnóstico.</p></div>
+      <div class="servicio rev d1"><div class="ico">🩻</div><h3>Imagenología</h3><p>Exámenes de imagen para apoyar el diagnóstico.</p></div>
+      <div class="servicio rev d2"><div class="ico">✂️</div><h3>Peluquería</h3><p>Baño y corte para que salga como nuevo.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel verde" id="equipo">
+  <div class="cont">
+    <div class="titulo rev">
+      <small style="color:var(--celeste)">Equipo y horario</small>
+      <h2>Te atiende quien conoce el valle</h2>
+      <p>Más de cuatro décadas acompañando a las familias de Los Andes.</p>
+    </div>
+    <div class="dos">
+      <div class="tarjeta rev izq">
+        <div class="doc"><img src="img/dr-eric.png" alt="Ilustración del Dr. Eric Savard"><div>
+        <h3>Dr. Eric Savard</h3>
+        <p>Médico veterinario y fundador. Atiende personalmente en Los Andes desde 1982.</p></div></div>
+        <div class="doc2"><h3>Dra. Arlette Borie</h3><p>Médica veterinaria del equipo de Veterinaria Los Andes.</p></div>
+        <img class="foto-equipo" src="img/equipo-akita.jpg" alt="El Dr. Savard y su equipo atendiendo a un cachorro akita">
+      </div>
+      <div class="tarjeta rev der">
+        <h3>Horario</h3>
+        <ul class="horas">
+          <li><span>Lunes a viernes</span><span>09:00–13:00 · 14:00–18:00</span></li>
+          <li><span>Sábado</span><span>09:00–13:00</span></li>
+          <li><span>Domingo y festivos</span><span>Cerrado</span></li>
+        </ul>
+        <div class="urg">🚨 Urgencias: horario flexible. Llama o escribe al +56 9 7477 7300.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel gris" id="galeria">
+  <div class="cont">
+    <div class="titulo rev"><small>Galería</small><h2>Nuestros pacientes</h2></div>
+    <div class="galeria">
+      <div class="g1 rev" style="background-image:url('img/galeria1.jpg')"></div>
+      <div class="rev d1" style="background-image:url('img/galeria6.jpg')"></div>
+      <div class="rev d2" style="background-image:url('img/galeria5.jpg')"></div>
+      <div class="rev d1" style="background-image:url('img/galeria3.jpg')"></div>
+      <div class="rev d2" style="background-image:url('img/galeria4.jpg')"></div>
+      <div class="g4 rev d3" style="background-image:url('img/vet-letras.jpg')"></div>
+      <div class="rev d1" style="background-image:url('img/galeria2.jpg')"></div>
+      <div class="rev d2" style="background-image:url('img/galeria7.jpg')"></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel arena" id="reservas">
+  <div class="cont">
+    <div class="reserva rev">
+      <div>
+        <h2>Reserva tu consulta</h2>
+        <p>Elige veterinario, día y hora. Cada consulta dura 30 minutos. Para cirugías, peluquería u otros servicios, escríbenos por WhatsApp.</p>
+        <p class="nota-urg">🚨 Si es una urgencia, no reserves: llama al <a href="tel:+56974777300">+56 9 7477 7300</a>.</p>
+      </div>
+      <form id="fReserva" class="freserva" novalidate>
+        <fieldset class="vets">
+          <legend>Veterinario</legend>
+          <label><input type="radio" name="vet" value="Eric Savard" required checked><span>Dr. Eric Savard</span></label>
+          <label><input type="radio" name="vet" value="Arlette Borie"><span>Dra. Arlette Borie</span></label>
+        </fieldset>
+        <label class="campo">Día<input type="date" id="rFecha" name="fecha" required></label>
+        <div class="campo"><span>Hora</span><div id="rHoras" class="horas-grid"><p class="ayuda">Elige un día para ver las horas.</p></div></div>
+        <div class="dos-campos">
+          <label class="campo">Tu nombre<input name="tutor" required autocomplete="name"></label>
+          <label class="campo">WhatsApp<input name="fono" type="tel" required placeholder="+56 9 ..." autocomplete="tel"></label>
+        </div>
+        <div class="dos-campos">
+          <label class="campo">Nombre de la mascota<input name="mascota" required></label>
+          <label class="campo">Especie<select name="especie"><option>Perro</option><option>Gato</option><option>Otro</option></select></label>
+        </div>
+        <label class="campo">Correo<input name="correo" type="email" required autocomplete="email" placeholder="tucorreo@ejemplo.cl"></label>
+        <label class="campo">Motivo de la consulta<textarea name="motivo" rows="2"></textarea></label>
+        <label class="check"><input type="checkbox" name="ofertas" value="si"><span>Quiero recibir ofertas, recordatorios de vacunas e información de Veterinaria Los Andes por correo. Puedo darme de baja cuando quiera.</span></label>
+        <button class="btn" type="submit" id="rBtn">Confirmar reserva</button>
+        <p id="rMsg" class="rmsg" role="status"></p>
+      </form>
+    </div>
+
+    <div class="contacto" id="contacto">
+      <div class="rev izq">
+        <div class="titulo" style="text-align:left;margin:0 0 10px"><small>Contacto</small></div>
+        <h2 style="font-size:2.2rem;margin-bottom:10px">Visítanos</h2>
+        <ul class="datos">
+          <li><span>📍</span><div><b>Dirección</b>O'Higgins 178, Los Andes</div></li>
+          <li><span>📞</span><div><b>Teléfono y WhatsApp</b><a href="tel:+56974777300">+56 9 7477 7300</a></div></li>
+          <li><span>✉️</span><div><b>Correo</b><a href="mailto:contacto@vetlosandes.cl">contacto@vetlosandes.cl</a></div></li>
+          <li><span>📸</span><div><b>Instagram</b><a href="https://www.instagram.com/VETERINARIALOSANDES" target="_blank" rel="noopener">@veterinarialosandes</a></div></li>
+        </ul>
+      </div>
+      <div class="mapa rev der">
+        <iframe loading="lazy" title="Mapa Veterinaria Los Andes" src="https://www.google.com/maps?q=O'Higgins+178,+Los+Andes,+Chile&output=embed"></iframe>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  © <span id="anio">2026</span> Veterinaria Los Andes · O'Higgins 178, Los Andes, Chile · +56 9 7477 7300 ·
+  <a href="https://www.instagram.com/VETERINARIALOSANDES" target="_blank" rel="noopener">Instagram</a>
+</footer>
+
+<a class="wsp" href="https://wa.me/56974777300" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
+  <svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.7-.1 1.3z"/></svg>
+</a>
+
+<script>
+// Menú que cambia de color al bajar
+const cab=document.getElementById('cabecera');
+const alBajar=()=>cab.classList.toggle('solido',scrollY>60);
+addEventListener('scroll',alBajar,{passive:true});alBajar();
+
+// Menú en tablet/celular
+const links=document.getElementById('links');
+document.getElementById('menuBtn').onclick=()=>links.classList.toggle('abierto');
+links.querySelectorAll('a').forEach(a=>a.onclick=()=>links.classList.remove('abierto'));
+
+// Aparición de elementos al hacer scroll
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('ver');io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('.rev').forEach(el=>io.observe(el));
+
+// Si existe la foto de la fachada, se oculta la cordillera dibujada
+const prueba=new Image();prueba.onload=()=>document.getElementById('fondo').classList.add('con-foto');prueba.src='img/fachada.jpg';
+
+
+// ===== Reservas de consultas =====
+// Cuando esté listo el Google Apps Script, pega aquí su URL (termina en /exec).
+const RESERVAS_API='https://script.google.com/macros/s/AKfycby4n3rGLLO6rFHIG9yQLbvT-X_MTYdn8NcSyFuOwx1yq1DHap20Y3evJR--HT1EzsfF/exec';
+const CLINICA_WSP='56974777300';
+const HORARIO={1:[['09:00','13:00'],['14:00','18:00']],2:[['09:00','13:00'],['14:00','18:00']],3:[['09:00','13:00'],['14:00','18:00']],4:[['09:00','13:00'],['14:00','18:00']],5:[['09:00','13:00'],['14:00','18:00']],6:[['09:00','13:00']]};
+const fR=document.getElementById('fReserva'),rFecha=document.getElementById('rFecha'),rHoras=document.getElementById('rHoras'),rMsg=document.getElementById('rMsg'),rBtn=document.getElementById('rBtn');
+let horaSel='';
+const pad=n=>String(n).padStart(2,'0');
+const hoyLocal=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+rFecha.min=hoyLocal();
+function bloques(fecha){const [y,m,d]=fecha.split('-').map(Number);const dia=new Date(y,m-1,d).getDay();const out=[];
+  (HORARIO[dia]||[]).forEach(([a,b])=>{let [h,mi]=a.split(':').map(Number);const [hb,mb]=b.split(':').map(Number);
+    while(h*60+mi+30<=hb*60+mb){out.push(pad(h)+':'+pad(mi));mi+=30;if(mi>=60){h++;mi-=60}}});return out}
+async function ocupadas(vet,fecha){if(!RESERVAS_API)return[];
+  try{const r=await fetch(RESERVAS_API+'?vet='+encodeURIComponent(vet)+'&fecha='+fecha);const j=await r.json();return j.ocupadas||[]}catch(e){return[]}}
+async function pintarHoras(){horaSel='';const fecha=rFecha.value;rHoras.innerHTML='';
+  if(!fecha){rHoras.innerHTML='<p class="ayuda">Elige un día para ver las horas.</p>';return}
+  const lista=bloques(fecha);if(!lista.length){rHoras.innerHTML='<p class="ayuda">Ese día no atendemos consultas. Prueba otro día.</p>';return}
+  rHoras.innerHTML='<p class="ayuda">Buscando horas libres…</p>';
+  const vet=fR.vet.value,occ=await ocupadas(vet,fecha);const ahora=new Date();
+  rHoras.innerHTML='';lista.forEach(h=>{const b=document.createElement('button');b.type='button';b.textContent=h;
+    const [y,m,d]=fecha.split('-').map(Number);const [hh,mm]=h.split(':').map(Number);
+    b.disabled=occ.includes(h)||new Date(y,m-1,d,hh,mm)<=ahora;
+    b.onclick=()=>{rHoras.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');horaSel=h};rHoras.appendChild(b)})}
+rFecha.addEventListener('change',pintarHoras);fR.querySelectorAll('input[name=vet]').forEach(i=>i.addEventListener('change',pintarHoras));
+function fechaLarga(f){const [y,m,d]=f.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'})}
+fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg';
+  const d=Object.fromEntries(new FormData(fR));d.hora=horaSel;
+  d.ofertas=d.ofertas==='si'?'si':'no';
+  if(!d.fecha||!d.hora||!d.tutor.trim()||!d.fono.trim()||!d.mascota.trim()||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo||'')){rMsg.className='rmsg err';rMsg.textContent='Completa día, hora, tu nombre, WhatsApp, correo y el nombre de la mascota.';return}
+  const texto='Hola, reservé una consulta en la web:\n• Veterinario: '+d.vet+'\n• Día: '+fechaLarga(d.fecha)+' a las '+d.hora+'\n• Mascota: '+d.mascota+' ('+d.especie+')\n• Tutor: '+d.tutor+' · '+d.fono+' · '+d.correo+(d.motivo?'\n• Motivo: '+d.motivo:'');
+  const linkWsp='https://wa.me/'+CLINICA_WSP+'?text='+encodeURIComponent(texto);
+  const aviso=document.createElement('a');aviso.className='btn';aviso.href=linkWsp;aviso.target='_blank';aviso.rel='noopener';aviso.textContent='💬 Enviar aviso por WhatsApp';
+  if(!RESERVAS_API){rMsg.className='rmsg ok';rMsg.textContent='Último paso: envíanos el aviso por WhatsApp y te confirmamos la hora.';rMsg.append(document.createElement('br'),aviso);return}
+  rBtn.disabled=true;rBtn.textContent='Reservando…';
+  try{const r=await fetch(RESERVAS_API,{method:'POST',body:JSON.stringify(d)});const j=await r.json();
+    if(j.ok){rMsg.className='rmsg ok';rMsg.textContent='¡Listo! Tu consulta quedó reservada para el '+fechaLarga(d.fecha)+' a las '+d.hora+'. Envíanos el aviso por WhatsApp para dejarla confirmada.';rMsg.append(document.createElement('br'),aviso);fR.reset();pintarHoras()}
+    else{rMsg.className='rmsg err';rMsg.textContent=j.error||'Esa hora ya no está disponible. Elige otra.';pintarHoras()}}
+  catch(e){rMsg.className='rmsg err';rMsg.textContent='No pudimos reservar. Escríbenos por WhatsApp.';rMsg.append(document.createElement('br'),aviso)}
+  rBtn.disabled=false;rBtn.textContent='Confirmar reserva'});
+
+document.getElementById('anio').textContent=new Date().getFullYear();
+</script>
+</body>
+</html>
