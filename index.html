@@ -90,6 +90,9 @@ header.solido .menu-btn{color:var(--verde)}
   display:grid;place-items:center;text-align:center;font-family:Fraunces,serif;font-size:1.05rem;line-height:1.1;box-shadow:var(--sombra);animation:gira 18s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
 .historia .libretas{position:absolute;left:-28px;bottom:-40px;width:42%;border-radius:18px;border:6px solid #fff;box-shadow:var(--sombra);transform:rotate(-4deg)}
+.hito{display:flex;gap:16px;align-items:flex-start;margin-top:22px;background:var(--arena);border-radius:18px;padding:18px 20px}
+.hito-anio{font-family:Fraunces,serif;font-size:1.6rem;font-weight:700;color:var(--verde);line-height:1}
+.hito p{margin:0!important;font-size:.98rem!important}.hito a{color:var(--verde-2);font-weight:600}
 .historia h2{font-size:clamp(2rem,4vw,2.8rem);margin-bottom:20px}
 .historia p{color:var(--gris);margin-bottom:16px;font-size:1.05rem}
 .cita{border-left:4px solid var(--celeste);padding:6px 0 6px 18px;font-family:Fraunces,serif;font-size:1.3rem;color:var(--verde)!important}
@@ -103,6 +106,7 @@ header.solido .menu-btn{color:var(--verde)}
 .servicio .ico{font-size:2.2rem;width:64px;height:64px;border-radius:18px;background:var(--arena);display:grid;place-items:center;margin-bottom:18px}
 .servicio h3{font-size:1.3rem;margin-bottom:8px}
 .servicio p{color:var(--gris);font-size:.97rem}
+.mas-link{text-align:center;margin-top:30px;color:var(--gris)}.mas-link a{color:var(--verde-2);font-weight:600}
 .servicio.mas{background:var(--verde);color:#fff;text-decoration:none}.servicio.mas p{color:#cfe0ee}.servicio.mas .ico{background:rgba(255,255,255,.12)}
 
 /* Equipo / horario */
@@ -240,7 +244,7 @@ footer a{color:#fff}
   <div class="cifras">
     <div class="cifra rev d1"><b data-n="1982">1982</b><span>Año en que abrimos</span></div>
     <div class="cifra rev d2"><b data-n="40" data-mas>40+</b><span>Años de experiencia</span></div>
-    <div class="cifra rev d3"><b>11+</b><span>Servicios, de vacunas a hospitalización</span></div>
+    <div class="cifra rev d3"><b>12</b><span>Servicios, de vacunas a fauna silvestre</span></div>
   </div>
   <div class="cont historia">
     <div class="foto rev izq" style="background-image:url('img/casona.jpg'),linear-gradient(135deg,#cfe3f3,#8fa9c4)">
@@ -253,6 +257,7 @@ footer a{color:#fff}
       <p>Veterinaria Los Andes nació en 1982 en calle O'Higgins, en una casona de grandes durmientes ferroviarios. Pasamos tiempos difíciles y salimos adelante gracias al esfuerzo de sus fundadores.</p>
       <p>Entre durmientes, plantas y una colección de huesos y curiosidades que muchos niños de Los Andes recuerdan, seguimos atendiendo con el mismo trato cercano de siempre.</p>
       <p class="cita">"Brindar atención veterinaria de primer nivel a mascotas y animales en general."</p>
+      <div class="hito"><span class="hito-anio">2013</span><p>En agosto de 2013 aparecieron <b>19 cóndores envenenados</b> en la ruta internacional, en Los Andes. Participamos en su atención y rehabilitación para devolverlos a la cordillera. <a href="https://www.24horas.cl/tendencias/vidaanimal/los-andes-hallan-19-condores-presuntamente-envenenados-789066" target="_blank" rel="noopener">Ver la noticia</a></p></div>
     </div>
   </div>
 </section>
@@ -264,7 +269,7 @@ footer a{color:#fff}
     <div class="titulo rev">
       <small>Servicios</small>
       <h2>Todo lo que tu mascota necesita</h2>
-      <p>Perros, gatos y animales en general. Y mucho más: pregúntanos.</p>
+      <p>Perros, gatos, conejos, exóticos y, a veces, fauna silvestre.</p>
     </div>
     <div class="servicios">
       <div class="servicio rev d1"><div class="ico">🩺</div><h3>Consulta</h3><p>Control sano, diagnóstico y seguimiento de perros, gatos y otros animales.</p></div>
@@ -278,8 +283,9 @@ footer a{color:#fff}
       <div class="servicio rev d1"><div class="ico">🏠</div><h3>Servicio a domicilio</h3><p>Vamos a tu casa cuando tu mascota no puede venir.</p></div>
       <div class="servicio rev d2"><div class="ico">✂️</div><h3>Peluquería</h3><p>Corte y arreglo para que salga como nuevo.</p></div>
       <div class="servicio rev d3"><div class="ico">🛁</div><h3>Baño canino</h3><p>Baño completo para tu perro.</p></div>
-      <a class="servicio mas rev d4" href="https://wa.me/56974777300?text=Hola%2C%20tengo%20una%20consulta%20sobre%20un%20servicio" target="_blank" rel="noopener"><div class="ico">💬</div><h3>¿Y algo más?</h3><p>Si no ves lo que buscas, escríbenos por WhatsApp y te orientamos.</p></a>
+      <div class="servicio rev d4"><div class="ico">🐇</div><h3>Exóticos y fauna silvestre</h3><p>Conejos, animales exóticos y, cuando se necesita, fauna silvestre.</p></div>
     </div>
+    <p class="mas-link rev">¿No ves lo que buscas? <a href="https://wa.me/56974777300?text=Hola%2C%20tengo%20una%20consulta%20sobre%20un%20servicio" target="_blank" rel="noopener">Escríbenos por WhatsApp</a> y te orientamos.</p>
   </div>
 </section>
 
