@@ -9,11 +9,6 @@
 <meta property="og:description" content="Más de 40 años al servicio de tu mascota. O'Higgins 178, Los Andes.">
 <meta property="og:image" content="img/fachada.jpg">
 <link rel="icon" href="img/logo.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0f2a4a">
-<link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="Vet Los Andes">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -51,10 +46,6 @@ header.solido{background:rgba(247,241,230,.95);backdrop-filter:blur(8px);box-sha
 header.solido .logo{color:var(--verde)}
 .logo-img{width:46px;height:46px;object-fit:contain;background:#fff;border-radius:50%;padding:3px}
 .links{display:flex;gap:26px;list-style:none}
-.links li[hidden]{display:none}
-.instalar-ios{position:fixed;left:16px;right:16px;bottom:16px;z-index:60;background:#fff;color:var(--tinta);border-radius:var(--radio);box-shadow:var(--sombra);padding:20px;max-width:420px;margin:0 auto}
-.instalar-ios[hidden]{display:none}
-.instalar-ios p{margin:6px 0 14px;color:var(--gris)}
 .links a{text-decoration:none;color:#fff;font-weight:500;font-size:.95rem;opacity:.9}
 header.solido .links a{color:var(--tinta)}
 .btn{display:inline-flex;align-items:center;gap:8px;background:var(--terracota);color:#fff;text-decoration:none;
@@ -366,7 +357,6 @@ body.chat-abierto .chat-btn,body.chat-abierto .wsp{opacity:0;pointer-events:none
       <li><a href="#servicios">Servicios</a></li>
       <li><a href="#equipo">Equipo y horario</a></li>
       <li><a href="#contacto">Contacto</a></li>
-      <li id="instalarLi" hidden><a href="#" id="instalarBtn">📲 Instalar app</a></li>
     </ul>
     <a href="#reservas" class="btn">Reservar hora</a>
     <button class="menu-btn" id="menuBtn" aria-label="Abrir menú">☰</button>
@@ -741,30 +731,7 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
 
 document.getElementById('anio').textContent=new Date().getFullYear();
 </script>
-<div class="instalar-ios" id="instalarIos" role="dialog" aria-label="Instalar la app" hidden>
-  <b>Instala la app en tu iPhone</b>
-  <p>Toca el botón <b>Compartir</b> (el cuadrado con la flecha) y luego <b>Agregar a pantalla de inicio</b>.</p>
-  <button class="btn" type="button" id="instalarIosOk">Entendido</button>
-</div>
-<script>
-/* App instalable: ícono en la pantalla de inicio del celular */
-(()=>{
-  if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
-  const li=document.getElementById('instalarLi'),btn=document.getElementById('instalarBtn'),ios=document.getElementById('instalarIos');
-  const instalada=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-  if(instalada)return;
-  let aviso=null;
-  addEventListener('beforeinstallprompt',e=>{e.preventDefault();aviso=e;li.hidden=false});
-  const esIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  if(esIOS)li.hidden=false;
-  btn.addEventListener('click',async e=>{e.preventDefault();
-    document.getElementById('links').classList.remove('abierto');
-    if(aviso){aviso.prompt();const r=await aviso.userChoice;if(r.outcome==='accepted')li.hidden=true;aviso=null}
-    else if(esIOS)ios.hidden=false});
-  document.getElementById('instalarIosOk').addEventListener('click',()=>ios.hidden=true);
-  addEventListener('appinstalled',()=>li.hidden=true);
-})();
-</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});</script>
 <script src="miko-chat.js" defer></script>
 </body>
 </html>
