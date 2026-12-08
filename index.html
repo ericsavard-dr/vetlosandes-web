@@ -459,7 +459,7 @@ body.chat-abierto .chat-btn,body.chat-abierto .wsp{opacity:0;pointer-events:none
         <h3>Dra. Arlette Borie</h3>
         <p class="cargo">Médica veterinaria</p>
         <p>Atiende consultas de lunes a sábado.</p>
-        <ul class="horas mini"><li><span>Lun a vie</span><span>13:00–20:00</span></li><li><span>Sábado</span><span>16:00–20:00</span></li></ul>
+        <ul class="horas mini"><li><span>Lun a vie</span><span>13:00–20:00</span></li><li><span>Sábado</span><span>16:00–18:00</span></li></ul>
       </div>
       <div class="tarjeta persona rev d3">
         <div class="anim anim-raul" role="img" aria-label="Ilustración del Dr. Raúl Vallejos, traumatólogo y cirujano" data-src="img/anim-raul.webp" data-w="260" data-h="328" data-cx="79.5"><div class="anim-sp"></div></div>
@@ -475,7 +475,7 @@ body.chat-abierto .chat-btn,body.chat-abierto .wsp{opacity:0;pointer-events:none
         <h3>Horario de la clínica</h3>
         <ul class="horas">
           <li><span>Lunes a viernes</span><span>09:00–20:00</span></li>
-          <li><span>Sábado</span><span>09:00–13:00 · 16:00–20:00</span></li>
+          <li><span>Sábado</span><span>09:00–13:00 · 16:00–18:00</span></li>
           <li><span>Domingo y festivos</span><span>Cerrado</span></li>
         </ul>
         <div class="urg"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Urgencias: horario flexible. Llama o escribe al +56 9 7477 7300.</div>
@@ -622,7 +622,7 @@ const prueba=new Image();prueba.onload=()=>document.getElementById('fondo').clas
 const RESERVAS_API='https://script.google.com/macros/s/AKfycby4n3rGLLO6rFHIG9yQLbvT-X_MTYdn8NcSyFuOwx1yq1DHap20Y3evJR--HT1EzsfF/exec';
 const CLINICA_WSP='56974777300';
 const H_ERIC=[['09:00','13:00'],['14:00','18:00']],H_ARL=[['13:00','20:00']];
-const HORARIOS={'Eric Savard':{1:H_ERIC,2:H_ERIC,3:H_ERIC,4:H_ERIC,5:H_ERIC,6:[['09:00','13:00']]},'Arlette Borie':{1:H_ARL,2:H_ARL,3:H_ARL,4:H_ARL,5:H_ARL,6:[['16:00','20:00']]}};
+const HORARIOS={'Eric Savard':{1:H_ERIC,2:H_ERIC,3:H_ERIC,4:H_ERIC,5:H_ERIC,6:[['09:00','13:00']]},'Arlette Borie':{1:H_ARL,2:H_ARL,3:H_ARL,4:H_ARL,5:H_ARL,6:[['16:00','18:00']]}};
 const fR=document.getElementById('fReserva'),rFecha=document.getElementById('rFecha'),rHoras=document.getElementById('rHoras'),rMsg=document.getElementById('rMsg'),rBtn=document.getElementById('rBtn');
 let horaSel='';
 const pad=n=>String(n).padStart(2,'0');
