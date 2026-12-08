@@ -732,5 +732,15 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
 document.getElementById('anio').textContent=new Date().getFullYear();
 </script>
 <script src="miko-chat.js" defer></script>
+<!-- Métricas de visitas: GoatCounter (sin cookies). Panel: https://vetlosandes.goatcounter.com -->
+<script data-goatcounter="https://vetlosandes.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+// Cuenta como "evento" los clics en WhatsApp, teléfono, mapa e Instagram (también los botones de Miko)
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a[href]'); if(!a) return;
+  var h=a.href, tipo=/wa\.me|whatsapp/i.test(h)?'whatsapp':/^tel:/i.test(h)?'telefono':/google\.[^/]+\/maps|maps\.app|goo\.gl\/maps/i.test(h)?'mapa':/instagram\.com/i.test(h)?'instagram':/facebook\.com/i.test(h)?'facebook':null;
+  if(tipo&&window.goatcounter&&window.goatcounter.count) window.goatcounter.count({path:'clic-'+tipo,title:'Clic en '+tipo,event:true});
+},true);
+</script>
 </body>
 </html>
