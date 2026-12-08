@@ -1,0 +1,20 @@
+{
+  "name": "Veterinaria Los Andes",
+  "short_name": "Vet Los Andes",
+  "description": "Reserva tu hora con el Dr. Eric Savard o la Dra. Arlette Borie y consulta a Miko.",
+  "lang": "es-CL",
+  "start_url": "/?app=1#reservas",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#0f2a4a",
+  "icons": [
+    {"src": "img/app/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "img/app/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "img/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Reservar hora", "url": "/?app=1#reservas", "icons": [{"src": "img/app/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Contacto", "url": "/?app=1#contacto", "icons": [{"src": "img/app/icon-192.png", "sizes": "192x192"}]}
+  ]
+}
