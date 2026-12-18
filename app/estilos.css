@@ -121,3 +121,22 @@ input,select,textarea{min-width:0;max-width:100%}
 @media (max-width:760px){.estado-sync{bottom:calc(var(--nav) + 14px);right:10px}}
 .ficha-datos:empty{display:none}
 .tarjeta:has(> .ficha-datos:empty):not(:has(p)){display:none}
+details.diagramas{border:1px solid var(--borde);border-radius:var(--radio);padding:8px 12px;margin-top:8px;background:#fbfcfe}
+details.diagramas summary{cursor:pointer;font-weight:600;color:var(--azul)}
+ol.hallazgos{padding-left:22px;margin:8px 0}
+ol.hallazgos li{margin:6px 0}
+ol.hallazgos li::marker{font-weight:700}
+ol.hallazgos li .btn{margin-left:6px}
+.odontograma .pieza:focus{outline:none}
+.odontograma .pieza:focus path:first-child{stroke:#1f63a8;stroke-width:3}
+
+/* Portal del tutor */
+.portal{max-width:860px;margin:0 auto;padding:20px clamp(14px,3vw,30px) 60px}
+.portal header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.portal header img{height:46px;border-radius:10px;background:#fff}
+.mascotas{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
+.linea{position:relative;padding-left:22px;border-left:3px solid var(--celeste);margin-left:8px}
+.linea .hito{position:relative;margin-bottom:12px}
+.linea .hito::before{content:'';position:absolute;left:-31px;top:16px;width:14px;height:14px;border-radius:50%;background:var(--azul-2);border:3px solid #fff;box-shadow:0 0 0 1px var(--borde)}
+.linea .hito.vacuna::before{background:var(--ok)}
+.linea .hito.doc::before{background:var(--naranjo)}

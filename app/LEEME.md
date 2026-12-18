@@ -12,6 +12,9 @@ Carpeta independiente del sitio: no comparte código con vetlosandes.cl y se pue
 | Equipo | El administrador invita por correo con un rol (administrador, veterinario, recepción). Cada profesional define su nombre en la agenda, horario, RUT, título y firma. |
 | Agenda | Día a día por profesional, con horas libres según su horario. Las reservas de la web aparecen marcadas "Web". Avisa si dos citas chocan. |
 | Fichas clínicas | Tutores, mascotas, consultas, vacunas y antiparasitarios con próxima dosis. |
+| Mapa del cuerpo | En cada consulta, silueta de perro o gato con los órganos por sistema (piel, músculo-esquelético, nervioso, ojos, oídos, boca, respiratorio, cardiovascular, digestivo, urinario, reproductor). Se toca el lugar afectado y se registra qué tiene (dolor, inflamación, herida, masa, cojera…), intensidad 0-10, lado, desde cuándo y cómo le afecta. |
+| Odontograma | Perro (42 piezas) y gato (30), numeración Triadan. Estados: sarro, gingivitis, fractura, caries, reabsorción (FORL), movilidad, extracción, ausente, tratado, con nota por pieza. |
+| Portal del tutor | El tutor crea su cuenta con el mismo correo que la clínica registró en la ficha (correo confirmado) y ve, solo lectura, sus mascotas: historial en línea de tiempo con mapa y odontograma, vacunas próximas, citas, y descarga de recetas y órdenes. No ve anamnesis, examen físico ni notas internas. Funciona aunque sus mascotas se atiendan en varias clínicas que usen la app. |
 | Recetas y órdenes | Desde la ficha o desde una consulta. Al firmar se asigna folio correlativo, se estampa la firma del profesional, un QR y un código de verificación, y queda inalterable (solo se puede anular). PDF descargable y envío por correo al tutor y a otro destino (por ejemplo, un laboratorio). |
 | Verificación | `verificar.html`: farmacias o laboratorios escanean el QR y confirman que el documento existe, quién lo firmó, si está vigente y que su contenido no fue alterado (huella SHA-256). |
 | Recordatorios | Correo automático al tutor 24 h antes de cada cita (copia al profesional) y el día antes de cada próxima dosis. Botón de WhatsApp con mensaje listo. |
@@ -65,7 +68,7 @@ Las recetas y órdenes no se informan al SII (solo boletas y facturas). Próximo
 - WhatsApp automático (API de Meta, cobra por mensaje), inventario, caja y cobros.
 
 ## Archivos
-- `index.html`, `app.js`, `datos.js`, `documentos.js`, `estilos.css`: la app. `local.js`: copia local y sincronización.
+- `index.html`, `app.js`, `datos.js`, `documentos.js`, `estilos.css`: la app. `local.js`: copia local y sincronización. `diagramas.js`: odontograma y mapa del cuerpo.
 - `pruebas/`: prueba automática de trabajo sin señal y sincronización entre dos equipos (servidor falso + Playwright). `verificar.html`, `verificar.js`: verificación pública.
 - `config.js`: conexión a Supabase y nombre del producto.
 - `sw.js`, `manifest.webmanifest`, `iconos/`: instalación y uso sin señal.

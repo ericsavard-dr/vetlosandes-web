@@ -3,6 +3,20 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, PRODUCTO } from './config.js';
 import { armarContenido, generarPDF, huella, nuevoCodigo, nombreArchivo, EXAMENES } from './documentos.js';
 import { demo } from './datos.js';
 import { crearLocal } from './local.js';
+import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
+
+// Muestra (solo lectura) el mapa del cuerpo y el odontograma guardados en una consulta.
+function diagramasConsulta(c, especie) {
+  const sp = especieDiagrama(especie);
+  const hall = c.hallazgos || [], odo = c.odontograma || {};
+  const rOdo = resumenOdontograma(odo);
+  if (!hall.length && !rOdo) return '';
+  return `<details class="diagramas"><summary>${hall.length ? `Mapa del cuerpo (${hall.length})` : ''}${hall.length && rOdo ? ' · ' : ''}${rOdo ? 'Odontograma' : ''}</summary>
+    ${hall.length ? `${sp ? mapaSVG(sp, hall) : ''}<ol class="hallazgos">${hall.map(h => `<li>${esc(textoHallazgo(h))}</li>`).join('')}</ol>` : ''}
+    ${rOdo ? `${sp ? odontogramaSVG(sp, odo) : ''}<p class="sutil">${esc(rOdo)}</p>
+      ${Object.entries(odo).filter(([, v]) => v.nota).map(([n, v]) => `<p class="sutil" style="margin:2px 0">Pieza ${esc(n)}: ${esc(v.nota)}</p>`).join('')}` : ''}
+  </details>`;
+}
 
 // ================= Utilidades =================
 const $app = document.getElementById('app');
@@ -121,7 +135,11 @@ async function entrar(usuario) {
   if (yo && !yo.clinica_id) {
     // ¿Lo invitaron a una clínica? Si no, puede crear la suya.
     const { data: unida } = await sb.rpc('aceptar_invitacion');
-    if (!unida) return pantallaCrearClinica(usuario);
+    if (!unida) {
+      const { data: tutor } = await sb.rpc('soy_tutor');
+      if (tutor) return abrirPortalTutor(async () => (await sb.rpc('mi_historial')).data || [], () => sb.auth.signOut().then(() => location.reload()));
+      return pantallaCrearClinica(usuario);
+    }
     await db.sincronizar();
     equipo = await db.perfiles(); yo = equipo.find(p => p.id === usuario.id);
   }
@@ -158,6 +176,7 @@ function pantallaCrearClinica(usuario) {
   $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
     <h1>Registra tu clínica</h1>
     <p class="sutil">Tu cuenta (${esc(usuario.email)}) aún no pertenece a ninguna clínica. Si te invitaron, pide que usen este mismo correo. Si no, crea la tuya: quedarás como administrador.</p>
+    <p class="sutil"><b>¿Eres tutor de una mascota?</b> Pide a tu veterinaria que registre este correo en la ficha de tu mascota y vuelve a entrar para ver su historial.</p>
     <form id="f-clinica">
       <label>Nombre de la clínica<input name="nombre" required></label>
       <label>Ciudad<input name="ciudad"></label>
@@ -185,8 +204,10 @@ function pantallaSinConfigurar() {
   $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
     <h1>${esc(PRODUCTO)}</h1>
     <p class="sutil">Falta conectar la base de datos de la clínica (archivo <code>config.js</code>). Mientras tanto puedes probar la app con datos de ejemplo que quedan solo en este equipo.</p>
-    <button class="btn" id="demo">Probar con datos de ejemplo</button></div></div>`;
+    <button class="btn" id="demo">Probar con datos de ejemplo</button>
+    <button class="btn sec" id="demo-tutor" style="margin-top:8px">Ver el portal del tutor (ejemplo)</button></div></div>`;
   document.getElementById('demo').onclick = entrarDemo;
+  document.getElementById('demo-tutor').onclick = portalDemo;
 }
 
 function pantallaLogin(mensaje = '') {
@@ -575,10 +596,10 @@ async function vistaPaciente(el, r) {
           <span class="sutil">${esc(nombreVet(c.veterinario_id))}</span>
           <dl>${[['Anamnesis', c.anamnesis], ['Examen físico', c.examen], ['Peso', c.peso_kg ? c.peso_kg + ' kg' : ''], ['Temperatura', c.temperatura ? c.temperatura + ' °C' : ''],
             ['Diagnóstico', c.diagnostico], ['Tratamiento', c.tratamiento], ['Indicaciones', c.indicaciones], ['Próximo control', fechaCorta(c.proximo_control)]]
-            .filter(([, v]) => v).map(([k2, v]) => `<dt>${k2}</dt><dd>${esc(v)}</dd>`).join('')}</dl></article>`).join('')
+            .filter(([, v]) => v).map(([k2, v]) => `<dt>${k2}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${diagramasConsulta(c, p.especie)}</article>`).join('')
         : '<p class="vacio">Sin consultas registradas.</p>');
-      pest.querySelector('#nueva-c').onclick = () => dialogoConsulta({ paciente_id: p.id });
-      pest.querySelectorAll('[data-c]').forEach(b => b.onclick = () => dialogoConsulta(consultas.find(c => c.id === b.dataset.c)));
+      pest.querySelector('#nueva-c').onclick = () => dialogoConsulta({ paciente_id: p.id }, p);
+      pest.querySelectorAll('[data-c]').forEach(b => b.onclick = () => dialogoConsulta(consultas.find(c => c.id === b.dataset.c), p));
       const desde = (tipo, id) => { const c = consultas.find(x => x.id === id); dialogoDocumento(tipo, p, { consulta_id: c.id, peso: c.peso_kg, notas: tipo === 'orden' ? c.diagnostico : c.indicaciones }); };
       pest.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => desde('receta', b.dataset.rc));
       pest.querySelectorAll('[data-oc]').forEach(b => b.onclick = () => desde('orden', b.dataset.oc));
@@ -629,7 +650,8 @@ async function vistaPaciente(el, r) {
   };
 }
 
-function dialogoConsulta(c) {
+function dialogoConsulta(c, paciente = {}) {
+  const sp = especieDiagrama(paciente.especie);
   const nueva = !c.id;
   const f0 = new Date(c.fecha || Date.now());
   const vets = equipo.filter(p => p.activo && p.rol !== 'recepcion');
@@ -646,11 +668,20 @@ function dialogoConsulta(c) {
     <label class="ancho">Tratamiento<textarea name="tratamiento">${esc(c.tratamiento)}</textarea></label>
     <label class="ancho">Indicaciones al tutor<textarea name="indicaciones">${esc(c.indicaciones)}</textarea></label>
     <label>Próximo control<input type="date" name="proximo_control" value="${esc(c.proximo_control)}"></label>
+    <details class="ancho diagramas"${c.hallazgos?.length ? ' open' : ''}><summary>Mapa del cuerpo: dónde le duele y qué tiene${c.hallazgos?.length ? ` (${c.hallazgos.length})` : ''}</summary>
+      ${sp ? '<div id="ed-mapa"></div>' : '<p class="sutil">El mapa del cuerpo está disponible para perros y gatos.</p>'}</details>
+    <details class="ancho diagramas"${resumenOdontograma(c.odontograma) ? ' open' : ''}><summary>Odontograma</summary>
+      ${sp ? '<div id="ed-odo"></div>' : '<p class="sutil">El odontograma está disponible para perros y gatos.</p>'}</details>
     <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Guardar</button></div></form>`, d => {
     const f = d.querySelector('#f-con');
+    const mapa = sp ? editorMapa(d.querySelector('#ed-mapa'), sp, c.hallazgos, { abrirDialogo: dialogo }) : null;
+    const odo = sp ? editorOdontograma(d.querySelector('#ed-odo'), sp, c.odontograma) : null;
+    f.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.name) e.preventDefault(); });
     f.onsubmit = async e => {
       e.preventDefault(); const v = datosForm(f);
       const fila = { ...v, fecha: new Date(v.fecha).toISOString(), paciente_id: c.paciente_id };
+      if (mapa) fila.hallazgos = mapa.valor();
+      if (odo) fila.odontograma = odo.valor();
       if (c.id) fila.id = c.id;
       await intentar(() => db.guardarConsulta(fila), 'Consulta guardada');
       d.close(); mostrar();
@@ -742,7 +773,8 @@ async function vistaEquipo(el) {
     ${invitaciones.length ? `<h2>Invitaciones pendientes</h2><div class="lista">${invitaciones.map(i => `<div class="item"><span class="crece"><b>${esc(i.correo)}</b>
       <span class="sutil">${ROLES[i.rol]} · debe crear su cuenta en esta app con ese correo</span></span>
       <button class="btn chico peligro" data-inv="${i.id}">Quitar</button></div>`).join('')}</div>` : ''}
-    ${db.demo ? '<h2>Modo prueba</h2><button class="btn peligro" id="reiniciar">Borrar cambios y volver a los datos de ejemplo</button>' : ''}`;
+    ${db.demo ? '<h2>Modo prueba</h2><div class="fila"><button class="btn sec" id="ver-tutor">Ver el portal del tutor de Camila Rojas</button><button class="btn peligro" id="reiniciar">Borrar cambios y volver a los datos de ejemplo</button></div>' : ''}`;
+  el.querySelector('#ver-tutor')?.addEventListener('click', portalDemo);
   el.querySelector('#reiniciar')?.addEventListener('click', () => { db.reiniciar(); avisar('Datos de ejemplo restaurados'); location.reload(); });
   el.querySelectorAll('[data-inv]').forEach(b => b.onclick = async () => { await intentar(() => db.borrar('invitaciones', b.dataset.inv), 'Invitación quitada'); mostrar(); });
   el.querySelector('#invitar')?.addEventListener('click', () => dialogo(`<h2>Invitar al equipo</h2><form class="grid" id="f-inv">
@@ -947,6 +979,68 @@ function dialogoEnviar(doc) {
       } catch (err) { avisar('No se pudo enviar: ' + err.message, true); b.disabled = false; b.textContent = 'Enviar PDF'; }
     };
   });
+}
+
+// ================= Portal del tutor =================
+function portalDemo() {
+  const d = demo();
+  abrirPortalTutor(async () => d.miHistorial('camila@example.com'), () => location.reload());
+}
+
+async function abrirPortalTutor(cargar, salir) {
+  $app.innerHTML = '<p class="cargando">Cargando el historial de tus mascotas…</p>';
+  let datos;
+  try { datos = await cargar(); } catch (e) { $app.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; return; }
+  let actual = 0;
+  const pintar = () => {
+    const m = datos[actual];
+    if (!m) { $app.innerHTML = '<div class="portal"><h1>Mis mascotas</h1><p class="vacio">Aún no hay mascotas asociadas a tu correo.</p><button class="btn sec" id="salir">Salir</button></div>'; document.getElementById('salir').onclick = salir; return; }
+    const p = m.paciente, c = m.clinica || {};
+    const hoy = fechaISO(new Date());
+    const hitos = [
+      ...m.consultas.map(k => ({ fecha: k.fecha, tipo: 'consulta', k })),
+      ...m.vacunas.map(v => ({ fecha: v.fecha + 'T12:00', tipo: 'vacuna', v })),
+      ...m.documentos.map(d => ({ fecha: d.fecha, tipo: 'doc', d }))
+    ].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const proximas = m.vacunas.filter(v => v.proxima && v.proxima >= hoy).sort((a, b) => a.proxima.localeCompare(b.proxima));
+    const wa = numeroWA(c.telefono);
+    $app.innerHTML = `<div class="portal">
+      <header>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : ''}<div class="crece"><h1 style="margin:0">Mis mascotas</h1><span class="sutil">${esc(c.nombre || '')}</span></div>
+        <button class="btn chico sec" id="salir">Salir</button></header>
+      ${datos.length > 1 ? `<div class="mascotas">${datos.map((x, i) => `<button class="btn ${i === actual ? '' : 'sec'}" data-m="${i}">${esc(x.paciente.nombre)}</button>`).join('')}</div>` : ''}
+      <div class="tarjeta"><h2 style="margin-top:0">${esc(p.nombre)} <span class="chip">${esc(p.especie)}</span>${p.fallecido ? ' <span class="chip cancelada">Fallecido</span>' : ''}</h2>
+        <div class="ficha-datos">${[['Raza', p.raza], ['Sexo', p.sexo ? p.sexo + (p.esterilizado ? ' (esterilizado)' : '') : ''], ['Edad', p.nacimiento ? edad(p.nacimiento) : ''],
+          ['Último peso', m.consultas.find(k => k.peso_kg)?.peso_kg ? m.consultas.find(k => k.peso_kg).peso_kg + ' kg' : ''], ['Microchip', p.chip]]
+          .filter(([, v]) => v).map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join('')}</div>
+        ${p.alergias ? `<p style="margin:10px 0 0"><span class="chip cancelada">Alergias</span> ${esc(p.alergias)}</p>` : ''}
+        <div class="fila" style="margin-top:10px">${wa ? `<a class="btn chico wa" href="https://wa.me/${wa}" target="_blank" rel="noopener">Escribir a la clínica</a>` : ''}
+          ${c.telefono ? `<a class="btn chico sec" href="tel:${esc(c.telefono.replace(/[^\d+]/g, ''))}">Llamar</a>` : ''}
+          ${c.sitio_web ? `<a class="btn chico sec" href="${esc(c.sitio_web)}" target="_blank" rel="noopener">Reservar hora</a>` : ''}</div></div>
+      ${m.citas.length ? `<h2>Próximas citas</h2><div class="lista">${m.citas.map(ci => `<div class="item"><span class="hora">${horaDe(new Date(ci.inicio))}</span>
+        <span class="crece"><b>${esc(mayus(fechaLarga(new Date(ci.inicio))))}</b><span>${esc(ci.veterinario)}${ci.motivo ? ' · ' + esc(ci.motivo) : ''}</span></span>
+        <span class="chip ${ci.estado}">${ESTADOS[ci.estado]}</span></div>`).join('')}</div>` : ''}
+      ${proximas.length ? `<h2>Próximas vacunas y antiparasitarios</h2><div class="lista">${proximas.map(v => `<div class="item"><span class="crece"><b>${esc(v.producto)}</b><span>${esc(v.tipo)}</span></span>
+        <span class="chip">${esc(fechaCorta(v.proxima))}</span></div>`).join('')}</div>` : ''}
+      <h2>Historial</h2>
+      ${hitos.length ? `<div class="linea">${hitos.map((h, i) => h.tipo === 'consulta' ? `<div class="hito tarjeta consulta"><h3>${esc(fechaHora(h.k.fecha))} · ${esc(h.k.motivo || 'Consulta')}</h3>
+          <span class="sutil">${esc(h.k.veterinario || '')}</span>
+          <dl>${[['Peso', h.k.peso_kg ? h.k.peso_kg + ' kg' : ''], ['Temperatura', h.k.temperatura ? h.k.temperatura + ' °C' : ''], ['Diagnóstico', h.k.diagnostico],
+            ['Tratamiento', h.k.tratamiento], ['Indicaciones', h.k.indicaciones], ['Próximo control', fechaCorta(h.k.proximo_control)]]
+            .filter(([, v]) => v).map(([k2, v]) => `<dt>${k2}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${diagramasConsulta(h.k, p.especie)}</div>`
+        : h.tipo === 'vacuna' ? `<div class="hito vacuna tarjeta"><b>${esc(fechaCorta(h.v.fecha))} · ${esc(h.v.producto)}</b><br><span class="sutil">${esc(h.v.tipo)}${h.v.proxima ? ' · próxima ' + esc(fechaCorta(h.v.proxima)) : ''}</span></div>`
+        : `<div class="hito doc tarjeta fila"><span class="crece"><b>${esc(fechaCorta(h.d.fecha))} · ${h.d.tipo === 'receta' ? 'Receta' : 'Orden de exámenes'} N° ${esc(h.d.folio)}</b>
+            ${h.d.anulado ? ' <span class="chip cancelada">Anulada</span>' : ''}<br><span class="sutil">${esc(resumenDoc(h.d))}</span></span>
+            <button class="btn chico sec" data-doc="${i}">Descargar PDF</button></div>`).join('')}</div>` : '<p class="vacio">Aún no hay registros.</p>'}
+    </div>`;
+    document.getElementById('salir').onclick = salir;
+    $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { actual = Number(b.dataset.m); pintar(); });
+    $app.querySelectorAll('[data-doc]').forEach(b => b.onclick = async () => {
+      const d = hitos[Number(b.dataset.doc)].d; b.disabled = true;
+      try { (await generarPDF(d, c.logo)).save(nombreArchivo(d)); } catch (e) { avisar('No se pudo generar el PDF', true); }
+      b.disabled = false;
+    });
+  };
+  pintar();
 }
 
 iniciar();

@@ -388,3 +388,46 @@ begin
     execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
   end loop;
 end $$;
+
+-- ---------- Odontograma y mapa del cuerpo en cada consulta ----------
+alter table public.consultas add column if not exists hallazgos jsonb;     -- [{zona, sistema, tipo, intensidad, lado, desde, efecto, nota, x, y}]
+alter table public.consultas add column if not exists odontograma jsonb;   -- {"108": {"estado": "Fractura", "nota": "..."}}
+
+-- ---------- Portal del tutor ----------
+-- Un tutor entra con el mismo correo que la clínica registró en su ficha (correo confirmado) y ve, solo lectura,
+-- el historial de sus mascotas en todas las clínicas que lo atienden. No ve las notas internas (anamnesis, examen, notas).
+create or replace function public.soy_tutor() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.tutores t join auth.users u on lower(u.email) = lower(t.correo)
+                 where u.id = auth.uid() and u.email_confirmed_at is not null);
+$$;
+
+create or replace function public.mi_historial() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with yo as (select lower(email) as correo from auth.users where id = auth.uid() and email_confirmed_at is not null)
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'paciente', jsonb_build_object('id', p.id, 'nombre', p.nombre, 'especie', p.especie, 'raza', p.raza, 'sexo', p.sexo,
+                  'nacimiento', p.nacimiento, 'color', p.color, 'chip', p.chip, 'esterilizado', p.esterilizado, 'alergias', p.alergias, 'fallecido', p.fallecido),
+    'tutor', jsonb_build_object('nombre', t.nombre),
+    'clinica', (select jsonb_build_object('nombre', c.nombre, 'telefono', c.telefono, 'correo', c.correo, 'direccion', c.direccion,
+                  'ciudad', c.ciudad, 'sitio_web', c.sitio_web, 'logo', c.logo) from public.clinicas c where c.id = p.clinica_id),
+    'consultas', (select coalesce(jsonb_agg(jsonb_build_object('fecha', k.fecha, 'motivo', k.motivo, 'peso_kg', k.peso_kg,
+                  'temperatura', k.temperatura, 'diagnostico', k.diagnostico, 'tratamiento', k.tratamiento, 'indicaciones', k.indicaciones,
+                  'proximo_control', k.proximo_control, 'hallazgos', k.hallazgos, 'odontograma', k.odontograma,
+                  'veterinario', (select nombre from public.perfiles where id = k.veterinario_id)) order by k.fecha desc), '[]'::jsonb)
+                  from public.consultas k where k.paciente_id = p.id),
+    'vacunas', (select coalesce(jsonb_agg(jsonb_build_object('tipo', v.tipo, 'producto', v.producto, 'fecha', v.fecha, 'proxima', v.proxima)
+                  order by v.fecha desc), '[]'::jsonb) from public.vacunas v where v.paciente_id = p.id),
+    'documentos', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'tipo', d.tipo, 'folio', d.folio, 'fecha', d.fecha,
+                  'contenido', d.contenido, 'firma_img', d.firma_img, 'codigo', d.codigo, 'hash', d.hash, 'anulado', d.anulado)
+                  order by d.fecha desc), '[]'::jsonb) from public.documentos d where d.paciente_id = p.id and d.folio is not null),
+    'citas', (select coalesce(jsonb_agg(jsonb_build_object('inicio', ci.inicio, 'veterinario', ci.veterinario, 'motivo', ci.motivo, 'estado', ci.estado)
+                  order by ci.inicio), '[]'::jsonb) from public.citas ci
+                  where ci.paciente_id = p.id and ci.inicio > now() - interval '1 day' and ci.estado in ('agendada','confirmada'))
+  ) order by p.nombre), '[]'::jsonb)
+  from public.pacientes p join public.tutores t on t.id = p.tutor_id join yo on lower(t.correo) = yo.correo;
+$$;
+revoke all on function public.soy_tutor() from public, anon;
+revoke all on function public.mi_historial() from public, anon;
+grant execute on function public.soy_tutor() to authenticated;
+grant execute on function public.mi_historial() to authenticated;

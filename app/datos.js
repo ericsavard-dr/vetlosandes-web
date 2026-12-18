@@ -74,7 +74,7 @@ export function nube(sb) {
 }
 
 // ---------------- Modo demostración ----------------
-const CLAVE = 'app-vet-demo-v2';
+const CLAVE = 'app-vet-demo-v3';
 const H_ERIC = [['09:00','13:00'],['14:00','18:00']];
 const H_ARL = [['13:00','20:00']];
 function semilla() {
@@ -95,7 +95,9 @@ function semilla() {
   return {
     clinicas: [clinica], perfiles: [yo, arl], invitaciones: [], tutores: [t1, t2], pacientes: [p1, p2, p3], documentos: [],
     consultas: [
-      { id: uuid(), paciente_id: p1.id, fecha: a(-20, 10), veterinario_id: yo.id, motivo: 'Vómitos', anamnesis: '2 días con vómitos tras comer basura.', examen: 'Leve dolor abdominal, hidratada.', peso_kg: 18.4, temperatura: 38.9, diagnostico: 'Gastroenteritis alimentaria', tratamiento: 'Maropitant 1 mg/kg SC', indicaciones: 'Dieta blanda 3 días', proximo_control: f(-13) },
+      { id: uuid(), paciente_id: p1.id, fecha: a(-20, 10), veterinario_id: yo.id, motivo: 'Vómitos', anamnesis: '2 días con vómitos tras comer basura.', examen: 'Leve dolor abdominal, hidratada.', peso_kg: 18.4, temperatura: 38.9, diagnostico: 'Gastroenteritis alimentaria', tratamiento: 'Maropitant 1 mg/kg SC', indicaciones: 'Dieta blanda 3 días', proximo_control: f(-13),
+        hallazgos: [{ zona: 'abdomen', sistema: 'Digestivo', tipo: 'Dolor', intensidad: 6, desde: '2 días', efecto: 'No quiere comer', x: 280, y: 140 }],
+        odontograma: { 104: { estado: 'Sarro moderado' }, 204: { estado: 'Sarro moderado' }, 108: { estado: 'Fractura', nota: 'Fractura de corona sin exposición pulpar' } } },
       { id: uuid(), paciente_id: p3.id, fecha: a(-5, 16), veterinario_id: arl.id, motivo: 'Control anual', anamnesis: 'Sin novedades', examen: 'Normal', peso_kg: 41.2, temperatura: 38.6, diagnostico: 'Sano', tratamiento: '', indicaciones: 'Vacuna al día', proximo_control: null }
     ],
     vacunas: [
@@ -178,6 +180,20 @@ export function demo() {
       return { ok: true, para, simulado: true };
     },
     async borrar(tabla, id) { bd[tabla] = bd[tabla].filter(x => x.id !== id); grabar(); },
+    // Portal del tutor en modo prueba: mismo formato que la función mi_historial de la base.
+    async miHistorial(correo) {
+      const cl = bd.clinicas[0];
+      const tutores = bd.tutores.filter(t => (t.correo || '').toLowerCase() === correo.toLowerCase());
+      return copia(bd.pacientes.filter(p => tutores.some(t => t.id === p.tutor_id)).map(p => ({
+        paciente: p, tutor: { nombre: tutores.find(t => t.id === p.tutor_id).nombre },
+        clinica: { nombre: cl.nombre, telefono: cl.telefono, correo: cl.correo, direccion: cl.direccion, ciudad: cl.ciudad, sitio_web: cl.sitio_web, logo: cl.logo },
+        consultas: bd.consultas.filter(k => k.paciente_id === p.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).map(k => ({ ...k, anamnesis: undefined, examen: undefined,
+          veterinario: bd.perfiles.find(x => x.id === k.veterinario_id)?.nombre })),
+        vacunas: bd.vacunas.filter(v => v.paciente_id === p.id),
+        documentos: bd.documentos.filter(d => d.paciente_id === p.id),
+        citas: bd.citas.filter(c => c.paciente_id === p.id && new Date(c.inicio) > new Date(Date.now() - 864e5) && ['agendada', 'confirmada'].includes(c.estado))
+      })));
+    },
     // Verificación local en modo prueba.
     verificar(codigo) { const d = bd.documentos.find(x => x.codigo === String(codigo).toUpperCase()); return d ? copia(d) : null; }
   };
