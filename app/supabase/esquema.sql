@@ -393,6 +393,14 @@ end $$;
 alter table public.consultas add column if not exists hallazgos jsonb;     -- [{zona, sistema, tipo, intensidad, lado, desde, efecto, nota, x, y}]
 alter table public.consultas add column if not exists odontograma jsonb;   -- {"108": {"estado": "Fractura", "nota": "..."}}
 
+-- Datos que el tutor puede actualizar desde su portal (se marcan para que la clínica lo vea).
+alter table public.tutores add column if not exists actualizado_tutor timestamptz;
+alter table public.pacientes add column if not exists nota_tutor text;
+alter table public.pacientes add column if not exists actualizado_tutor timestamptz;
+-- Plan de cada clínica (lo administra el vendedor de la app).
+alter table public.clinicas add column if not exists plan text not null default 'Prueba';
+alter table public.clinicas add column if not exists plan_hasta date;
+
 -- ---------- Portal del tutor ----------
 -- Un tutor entra con el mismo correo que la clínica registró en su ficha (correo confirmado) y ve, solo lectura,
 -- el historial de sus mascotas en todas las clínicas que lo atienden. No ve las notas internas (anamnesis, examen, notas).
@@ -407,8 +415,9 @@ language sql stable security definer set search_path = public as $$
   with yo as (select lower(email) as correo from auth.users where id = auth.uid() and email_confirmed_at is not null)
   select coalesce(jsonb_agg(jsonb_build_object(
     'paciente', jsonb_build_object('id', p.id, 'nombre', p.nombre, 'especie', p.especie, 'raza', p.raza, 'sexo', p.sexo,
-                  'nacimiento', p.nacimiento, 'color', p.color, 'chip', p.chip, 'esterilizado', p.esterilizado, 'alergias', p.alergias, 'fallecido', p.fallecido),
-    'tutor', jsonb_build_object('nombre', t.nombre),
+                  'nacimiento', p.nacimiento, 'color', p.color, 'chip', p.chip, 'esterilizado', p.esterilizado, 'alergias', p.alergias, 'fallecido', p.fallecido,
+                  'nota_tutor', p.nota_tutor),
+    'tutor', jsonb_build_object('nombre', t.nombre, 'telefono', t.telefono, 'direccion', t.direccion, 'rut', t.rut, 'acepta_ofertas', t.acepta_ofertas),
     'clinica', (select jsonb_build_object('nombre', c.nombre, 'telefono', c.telefono, 'correo', c.correo, 'direccion', c.direccion,
                   'ciudad', c.ciudad, 'sitio_web', c.sitio_web, 'logo', c.logo) from public.clinicas c where c.id = p.clinica_id),
     'consultas', (select coalesce(jsonb_agg(jsonb_build_object('fecha', k.fecha, 'motivo', k.motivo, 'peso_kg', k.peso_kg,
@@ -453,3 +462,96 @@ begin
 end $$;
 revoke all on function public.bianca_contar(uuid, int) from public, anon, authenticated;
 grant execute on function public.bianca_contar(uuid, int) to service_role;
+
+
+-- ================= El tutor actualiza sus propios datos =================
+-- Cambia sus datos de contacto en todas las clínicas que lo tienen registrado con su correo,
+-- y de sus mascotas solo color, microchip, fecha de nacimiento, esterilizado y una nota para la clínica.
+-- Los datos clínicos (diagnósticos, alergias registradas, etc.) los sigue manejando la clínica.
+create or replace function public.actualizar_mis_datos(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_correo text; m jsonb; t jsonb := p->'tutor';
+begin
+  select lower(email) into v_correo from auth.users where id = auth.uid() and email_confirmed_at is not null;
+  if v_correo is null then raise exception 'Confirma tu correo para actualizar tus datos'; end if;
+  if t is not null then
+    if coalesce(trim(t->>'nombre'), '') = '' then raise exception 'El nombre no puede quedar vacío'; end if;
+    update public.tutores set
+      nombre = left(trim(t->>'nombre'), 120),
+      telefono = left(nullif(trim(t->>'telefono'), ''), 40),
+      direccion = left(nullif(trim(t->>'direccion'), ''), 200),
+      rut = left(nullif(trim(t->>'rut'), ''), 20),
+      acepta_ofertas = coalesce((t->>'acepta_ofertas')::boolean, acepta_ofertas),
+      actualizado_tutor = now()
+    where lower(tutores.correo) = v_correo;
+  end if;
+  for m in select * from jsonb_array_elements(coalesce(p->'mascotas', '[]'::jsonb)) loop
+    update public.pacientes x set
+      color = left(nullif(trim(m->>'color'), ''), 60),
+      chip = left(nullif(trim(m->>'chip'), ''), 40),
+      nacimiento = nullif(m->>'nacimiento', '')::date,
+      esterilizado = coalesce((m->>'esterilizado')::boolean, x.esterilizado),
+      nota_tutor = left(nullif(trim(m->>'nota_tutor'), ''), 1000),
+      actualizado_tutor = now()
+    where x.id = (m->>'id')::uuid
+      and exists (select 1 from public.tutores tu where tu.id = x.tutor_id and lower(tu.correo) = v_correo);
+  end loop;
+end $$;
+revoke all on function public.actualizar_mis_datos(jsonb) from public, anon;
+grant execute on function public.actualizar_mis_datos(jsonb) to authenticated;
+
+-- ================= Panel del vendedor de la app =================
+-- Personas que administran la plataforma (se agregan a mano en el SQL Editor):
+--   insert into public.plataforma_admins (usuario) select id from auth.users where email = 'tu@correo.cl';
+create table if not exists public.plataforma_admins (usuario uuid primary key references auth.users(id) on delete cascade);
+alter table public.plataforma_admins enable row level security;
+
+create or replace function public.soy_vendedor() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.plataforma_admins where usuario = auth.uid());
+$$;
+
+-- Métricas de uso por clínica. Solo cuentas y fechas: el vendedor no ve fichas, nombres de tutores ni datos clínicos.
+create or replace function public.metricas_plataforma() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare desde timestamptz := now() - interval '30 days';
+begin
+  if not public.soy_vendedor() then raise exception 'Solo para administradores de la plataforma'; end if;
+  return jsonb_build_object(
+    'generado', now(),
+    'clinicas', (select coalesce(jsonb_agg(x order by x->>'creado'), '[]'::jsonb) from (
+      select jsonb_build_object('id', c.id, 'nombre', c.nombre, 'ciudad', c.ciudad, 'creado', c.creado, 'plan', c.plan, 'plan_hasta', c.plan_hasta,
+        'usuarios', (select count(*) from public.perfiles pf where pf.clinica_id = c.id and pf.activo),
+        'veterinarios', (select count(*) from public.perfiles pf where pf.clinica_id = c.id and pf.activo and pf.agenda_nombre is not null),
+        'tutores', (select count(*) from public.tutores t where t.clinica_id = c.id),
+        'tutores_portal', (select count(*) from public.tutores t join auth.users u on lower(u.email) = lower(t.correo) and u.email_confirmed_at is not null where t.clinica_id = c.id),
+        'pacientes', (select count(*) from public.pacientes p where p.clinica_id = c.id),
+        'consultas_30', (select count(*) from public.consultas k where k.clinica_id = c.id and k.fecha >= desde),
+        'citas_30', (select count(*) from public.citas ci where ci.clinica_id = c.id and ci.inicio >= desde and ci.inicio < now()),
+        'citas_web_30', (select count(*) from public.citas ci where ci.clinica_id = c.id and ci.inicio >= desde and ci.inicio < now() and ci.origen = 'web'),
+        'documentos_30', (select count(*) from public.documentos d where d.clinica_id = c.id and d.fecha >= desde and d.folio is not null),
+        'ultima_actividad', greatest(
+          (select max(k.actualizado) from public.consultas k where k.clinica_id = c.id),
+          (select max(ci.actualizado) from public.citas ci where ci.clinica_id = c.id),
+          (select max(u.last_sign_in_at) from public.perfiles pf join auth.users u on u.id = pf.id where pf.clinica_id = c.id)),
+        'consultas_mes', (select coalesce(jsonb_agg(n order by m), '[]'::jsonb) from (
+            select g.m, (select count(*) from public.consultas k where k.clinica_id = c.id and date_trunc('month', k.fecha) = g.m) n
+            from generate_series(date_trunc('month', now()) - interval '5 months', date_trunc('month', now()), interval '1 month') g(m)) s)
+      ) x from public.clinicas c) q),
+    'bianca_30', (select coalesce(sum(preguntas), 0) from public.bianca_uso where dia >= (now() - interval '30 days')::date)
+  );
+end $$;
+revoke all on function public.soy_vendedor() from public, anon;
+revoke all on function public.metricas_plataforma() from public, anon;
+grant execute on function public.soy_vendedor() to authenticated;
+grant execute on function public.metricas_plataforma() to authenticated;
+
+-- El vendedor cambia el plan de una clínica.
+create or replace function public.cambiar_plan(p_clinica uuid, p_plan text, p_hasta date) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.soy_vendedor() then raise exception 'Solo para administradores de la plataforma'; end if;
+  update public.clinicas set plan = p_plan, plan_hasta = p_hasta where id = p_clinica;
+end $$;
+revoke all on function public.cambiar_plan(uuid, text, date) from public, anon;
+grant execute on function public.cambiar_plan(uuid, text, date) to authenticated;

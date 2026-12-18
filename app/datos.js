@@ -208,7 +208,7 @@ export function demo() {
       const cl = bd.clinicas[0];
       const tutores = bd.tutores.filter(t => (t.correo || '').toLowerCase() === correo.toLowerCase());
       return copia(bd.pacientes.filter(p => tutores.some(t => t.id === p.tutor_id)).map(p => ({
-        paciente: p, tutor: { nombre: tutores.find(t => t.id === p.tutor_id).nombre },
+        paciente: p, tutor: (({ nombre, telefono, direccion, rut, acepta_ofertas }) => ({ nombre, telefono, direccion, rut, acepta_ofertas }))(tutores.find(t => t.id === p.tutor_id)),
         clinica: { nombre: cl.nombre, telefono: cl.telefono, correo: cl.correo, direccion: cl.direccion, ciudad: cl.ciudad, sitio_web: cl.sitio_web, logo: cl.logo },
         consultas: bd.consultas.filter(k => k.paciente_id === p.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).map(k => ({ ...k, anamnesis: undefined, examen: undefined,
           veterinario: bd.perfiles.find(x => x.id === k.veterinario_id)?.nombre })),
@@ -217,7 +217,46 @@ export function demo() {
         citas: bd.citas.filter(c => c.paciente_id === p.id && new Date(c.inicio) > new Date(Date.now() - 864e5) && ['agendada', 'confirmada'].includes(c.estado))
       })));
     },
+    // El tutor actualiza sus datos (modo prueba): mismas reglas que la función actualizar_mis_datos de la base.
+    async actualizarMisDatos(correo, p) {
+      const ahora = new Date().toISOString(), c = correo.toLowerCase();
+      if (p.tutor) {
+        if (!String(p.tutor.nombre || '').trim()) throw new Error('El nombre no puede quedar vacío');
+        bd.tutores.filter(t => (t.correo || '').toLowerCase() === c).forEach(t => Object.assign(t, {
+          nombre: p.tutor.nombre.trim(), telefono: p.tutor.telefono || null, direccion: p.tutor.direccion || null, rut: p.tutor.rut || null,
+          acepta_ofertas: !!p.tutor.acepta_ofertas, actualizado_tutor: ahora }));
+      }
+      const mios = new Set(bd.tutores.filter(t => (t.correo || '').toLowerCase() === c).map(t => t.id));
+      (p.mascotas || []).forEach(m => { const x = bd.pacientes.find(y => y.id === m.id && mios.has(y.tutor_id)); if (x) Object.assign(x, {
+        color: m.color || null, chip: m.chip || null, nacimiento: m.nacimiento || null, esterilizado: !!m.esterilizado, nota_tutor: m.nota_tutor || null, actualizado_tutor: ahora }); });
+      grabar();
+    },
     // Verificación local en modo prueba.
     verificar(codigo) { const d = bd.documentos.find(x => x.codigo === String(codigo).toUpperCase()); return d ? copia(d) : null; }
+  };
+}
+
+// Panel del vendedor en modo prueba: la clínica de ejemplo con sus cuentas reales y otras clínicas inventadas.
+export function metricasDemo() {
+  let bd = {}; try { bd = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { }
+  const n = k => (bd[k] || []).length, hace = d => new Date(Date.now() - d * 864e5).toISOString();
+  const en = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+  const desde = Date.now() - 30 * 864e5, cuenta = (k, campo) => (bd[k] || []).filter(x => new Date(x[campo]) >= desde && new Date(x[campo]) <= Date.now()).length;
+  const propia = { id: 'demo-los-andes', nombre: bd.clinicas?.[0]?.nombre || 'Veterinaria Los Andes', ciudad: 'Los Andes', creado: hace(40), plan: 'Profesional', plan_hasta: en(200),
+    usuarios: n('perfiles'), veterinarios: (bd.perfiles || []).filter(p => p.agenda_nombre).length, tutores: n('tutores'), tutores_portal: 1, pacientes: n('pacientes'),
+    consultas_30: cuenta('consultas', 'fecha'), citas_30: cuenta('citas', 'inicio'), citas_web_30: (bd.citas || []).filter(c => c.origen === 'web' && new Date(c.inicio) >= desde && new Date(c.inicio) <= Date.now()).length,
+    documentos_30: (bd.documentos || []).filter(d => d.folio != null).length, ultima_actividad: hace(0), consultas_mes: [0, 0, 0, 0, 1, Math.max(1, cuenta('consultas', 'fecha'))] };
+  const c = (nombre, ciudad, creado, plan, hasta, usuarios, vets, tutores, portal, pacientes, cons, citas, web, docs, ult, mes) =>
+    ({ id: 'demo-' + nombre.toLowerCase().replace(/\W+/g, '-'), nombre, ciudad, creado: hace(creado), plan, plan_hasta: hasta == null ? null : en(hasta), usuarios, veterinarios: vets, tutores, tutores_portal: portal,
+      pacientes, consultas_30: cons, citas_30: citas, citas_web_30: web, documentos_30: docs, ultima_actividad: ult == null ? null : hace(ult), consultas_mes: mes });
+  return {
+    generado: new Date().toISOString(), bianca_30: 412,
+    clinicas: [propia,
+      c('Clínica Veterinaria Patitas', 'Viña del Mar', 150, 'Profesional', 120, 6, 4, 512, 188, 701, 268, 301, 122, 143, 0, [180, 205, 231, 244, 259, 268]),
+      c('Hospital Veterinario Costa', 'Valparaíso', 210, 'Clínica plus', 9, 14, 9, 1320, 402, 1804, 611, 689, 240, 377, 0, [498, 530, 566, 590, 602, 611]),
+      c('VetSur', 'Concepción', 95, 'Básico', 60, 3, 2, 210, 41, 266, 88, 97, 12, 40, 2, [0, 22, 51, 70, 81, 88]),
+      c('Centro Veterinario Andino', 'San Felipe', 18, 'Prueba', 12, 2, 2, 48, 6, 55, 31, 36, 8, 14, 1, [0, 0, 0, 0, 9, 31]),
+      c('Mascotas Felices', 'Rancagua', 120, 'Básico', 30, 2, 1, 95, 9, 120, 7, 10, 0, 2, 19, [40, 36, 30, 21, 12, 7]),
+      c('Huellitas Vet', 'La Serena', 45, 'Prueba', -5, 1, 1, 6, 0, 6, 0, 0, 0, 0, 41, [0, 0, 0, 3, 0, 0])]
   };
 }

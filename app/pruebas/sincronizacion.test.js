@@ -5,7 +5,7 @@ const BASE = 'http://localhost:8765/app/';
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const nuevo = async (user) => {
-    const ctx = await b.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+    const ctx = await b.newContext({ bypassCSP: true, viewport: { width: 1280, height: 860 }, acceptDownloads: true });
     await ctx.route('**/app/vendor/supabase.js', r => r.fulfill({ contentType: 'text/javascript', body: CLIENTE }));
     await ctx.route('**/app/config.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace("SUPABASE_URL = ''", "SUPABASE_URL = 'http://fake'").replace("SUPABASE_ANON_KEY = ''", "SUPABASE_ANON_KEY = 'x'") }); });
     await ctx.addInitScript(u => localStorage.setItem('fake-user', JSON.stringify(u)), user);

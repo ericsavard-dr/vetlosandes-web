@@ -25,7 +25,7 @@ export function createClient() {
   const usuario = JSON.parse(localStorage.getItem('fake-user') || '{"id":"u1","email":"e@x.cl"}');
   return {
     from: t => new Q(t),
-    rpc: async () => ({ data: 'c1', error: null }),
+    rpc: async (fn) => ({ data: fn === 'soy_vendedor' ? false : 'c1', error: null }),
     functions: { invoke: async (n, { body }) => llamar('/fn', body) },
     auth: {
       getSession: async () => ({ data: { session: navigator.onLine ? { user: usuario } : null } }),

@@ -15,6 +15,9 @@ Carpeta independiente del sitio: no comparte código con vetlosandes.cl y se pue
 | Mapa del cuerpo | En cada consulta, silueta de perro o gato con los órganos por sistema (piel, músculo-esquelético, nervioso, ojos, oídos, boca, respiratorio, cardiovascular, digestivo, urinario, reproductor). Se toca el lugar afectado y se registra qué tiene (dolor, inflamación, herida, masa, cojera…), intensidad 0-10, lado, desde cuándo y cómo le afecta. |
 | Odontograma | Perro (42 piezas) y gato (30), numeración Triadan. Estados: sarro, gingivitis, fractura, caries, reabsorción (FORL), movilidad, extracción, ausente, tratado, con nota por pieza. |
 | Portal del tutor | El tutor crea su cuenta con el mismo correo que la clínica registró en la ficha (correo confirmado) y ve, solo lectura, sus mascotas: historial en línea de tiempo con mapa y odontograma, vacunas próximas, citas, y descarga de recetas y órdenes. No ve anamnesis, examen físico ni notas internas. Funciona aunque sus mascotas se atiendan en varias clínicas que usen la app. |
+| Tres versiones | **Vendedor de la app** (panel de clínicas clientes y métricas), **clínica** (administrador, veterinario, recepción) y **tutor** (portal de sus mascotas). Cada cuenta entra directo a la suya. |
+| Datos del tutor | En el portal, **Mis datos**: el tutor corrige su nombre, teléfono, dirección, RUT y si quiere novedades, y de cada mascota el color, microchip, fecha de nacimiento, si está esterilizada y una nota para la clínica. Se actualiza en todas las clínicas que lo atienden con ese correo y la ficha lo muestra marcado ("Actualizado por el tutor", "Dice el tutor"). Los datos clínicos siguen siendo de la clínica. |
+| Panel del vendedor | Clínicas clientes con plan y vencimiento, estado de uso (activa, poco uso, sin uso), equipo, pacientes, consultas, citas (y cuántas desde la web), recetas firmadas, tutores que usan el portal, preguntas a Bianca y consultas por mes. Lista de "para hacer": clínicas sin uso, planes por vencer y clínicas en prueba que ya la usan. Cambio de plan por clínica. Solo ve cantidades y fechas, nunca fichas ni datos de tutores. |
 | Bianca | Asistente del tutor dentro del portal (botón "Pregúntale a Bianca"). Tres guías con respuestas que usan los datos de la mascota: **¿Cómo saber…?** (próxima vacuna, próxima cita, diagnóstico, peso, si una receta es auténtica, alergias), **¿Dónde ver…?** (historial, recetas y órdenes, mapa del cuerpo, dientes, otra mascota, contacto) y **¿Qué hacer con…?** (receta, orden de exámenes, vacuna atrasada, si empeora, cambiar una cita, instalar la app, recordatorios). Cada respuesta tiene botones que llevan a esa parte de la pantalla. **Revisar un síntoma**: los mismos pasos de Miko de la web, que terminan en urgencia, atención hoy o consulta, con botones para llamar, WhatsApp con el resumen o reservar. **Preguntas libres**: con conexión las responde Claude (IA) con los datos de las mascotas del propio tutor y reglas de seguridad (no receta, no cambia dosis, deriva urgencias); sin conexión o sin IA configurada, busca en la guía y en los síntomas. |
 | Recetas y órdenes | Desde la ficha o desde una consulta. Al firmar se asigna folio correlativo, se estampa la firma del profesional, un QR y un código de verificación, y queda inalterable (solo se puede anular). PDF descargable y envío por correo al tutor y a otro destino (por ejemplo, un laboratorio). |
 | Verificación | `verificar.html`: farmacias o laboratorios escanean el QR y confirman que el documento existe, quién lo firmó, si está vigente y que su contenido no fue alterado (huella SHA-256). |
@@ -50,10 +53,17 @@ Sin este paso Bianca funciona igual con sus guías y pasos; solo las preguntas l
 
 Bianca solo responde a tutores con sesión y mascotas registradas, y solo con los datos que ese tutor ya ve en su portal. Esos datos se envían a la IA para responder; conviene mencionarlo en los términos de uso de la clínica.
 
-### 5. Primer uso
+### 5. Tu cuenta de vendedor
+Crea tu cuenta en la app como cualquier usuario y luego, en **SQL Editor**:
+```sql
+insert into public.plataforma_admins (usuario) select id from auth.users where email = 'tu@correo.cl';
+```
+Al entrar verás el panel de clínicas clientes. Si además tienes una clínica, el botón **Ir a mi clínica** te lleva a ella.
+
+### 6. Primer uso
 Abrir la app → **Crear una cuenta** → confirmar el correo → **Registra tu clínica**. Luego en **Equipo** invitar a cada persona y pedirle que cree su cuenta con ese mismo correo. Cada profesional entra a Equipo → su nombre → completa horario, RUT, título y dibuja su firma.
 
-### 6. Solo Veterinaria Los Andes: reservas de vetlosandes.cl
+### 7. Solo Veterinaria Los Andes: reservas de vetlosandes.cl
 En el Google Apps Script de reservas:
 1. Reemplazar el código por `supabase/reservas-apps-script.gs`.
 2. **Propiedades del script**: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (clave **service_role / secret**, privada) y `CLINICA_ID` (Supabase → Table Editor → clinicas → id).
@@ -67,6 +77,16 @@ Así cada reserva web entra a la agenda; las horas tomadas en la app dejan de ap
 - **Android (Chrome)**: menú ⋮ → *Instalar app*.
 - **iPhone (Safari)**: Compartir → *Agregar a inicio*.
 
+## Seguridad al instalar (Windows, Mac, Android, iOS)
+La app es una aplicación web instalable (PWA): se instala desde el navegador, sin descargar archivos ni instaladores, y se actualiza sola. En la app, **Cómo instalar la app** muestra los pasos de cada sistema (login, Clínica y portal del tutor).
+- **Windows:** Edge o Chrome → ícono de instalar en la barra de direcciones. **Mac:** Safari → Archivo → Agregar al Dock (o Chrome/Edge). **Android:** Chrome → Instalar app. **iPhone/iPad:** Safari → Compartir → Agregar a inicio.
+- Se sirve solo por **https** (GitHub Pages fuerza el candado). Sin https no se puede instalar.
+- `index.html` y `verificar.html` traen una **política de seguridad de contenido (CSP)**: solo se ejecuta el código de la propia app y solo se conecta con Supabase (`*.supabase.co`). Si usas un dominio propio para Supabase, agrégalo en `connect-src`.
+- No pide permisos del equipo (cámara, contactos, archivos, ubicación) ni instala programas.
+- Cada persona entra con su cuenta; las reglas de la base (RLS) impiden ver datos de otra clínica o de otro tutor aunque alguien modifique la app.
+- La copia para trabajar sin señal queda en el navegador de ese equipo y se borra al **Cerrar sesión**. Recomiéndale a cada clínica proteger sus equipos con clave.
+- **Tiendas de apps (más adelante):** con [PWABuilder](https://www.pwabuilder.com) la misma app se empaqueta para Microsoft Store y Google Play. Para la App Store de Apple se necesita una cuenta de desarrollador (USD 99 al año) y Apple suele pedir funciones nativas extra; mientras tanto, en iPhone se instala desde Safari.
+
 ## SII
 Las recetas y órdenes no se informan al SII (solo boletas y facturas). Próximo paso: emitir la **boleta electrónica** de cada atención desde la app a través de un proveedor autorizado por el SII. Antimicrobianos: el SAG tiene su propio sistema de receta electrónica (antimicrobianos.sag.gob.cl, con Clave Única), sin integración para terceros.
 
@@ -78,7 +98,7 @@ Las recetas y órdenes no se informan al SII (solo boletas y facturas). Próximo
 - WhatsApp automático (API de Meta, cobra por mensaje), inventario, caja y cobros.
 
 ## Archivos
-- `index.html`, `app.js`, `datos.js`, `documentos.js`, `estilos.css`: la app. `local.js`: copia local y sincronización. `diagramas.js`: odontograma y mapa del cuerpo. `bianca.js`: asistente del tutor. `orientacion.js`: pasos por síntomas (los de Miko).
+- `index.html`, `app.js`, `datos.js`, `documentos.js`, `estilos.css`: la app. `local.js`: copia local y sincronización. `diagramas.js`: odontograma y mapa del cuerpo. `bianca.js`: asistente del tutor. `orientacion.js`: pasos por síntomas (los de Miko). `vendedor.js`: panel del vendedor.
 - `pruebas/`: prueba automática de trabajo sin señal y sincronización entre dos equipos (servidor falso + Playwright). `verificar.html`, `verificar.js`: verificación pública.
 - `config.js`: conexión a Supabase y nombre del producto.
 - `sw.js`, `manifest.webmanifest`, `iconos/`: instalación y uso sin señal.

@@ -1,7 +1,8 @@
 import { createClient } from './vendor/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PRODUCTO } from './config.js';
 import { armarContenido, generarPDF, huella, nuevoCodigo, nombreArchivo, EXAMENES } from './documentos.js';
-import { demo } from './datos.js';
+import { demo, metricasDemo } from './datos.js';
+import { abrirPanelVendedor } from './vendedor.js';
 import { crearLocal } from './local.js';
 import { montarBianca } from './bianca.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
@@ -133,13 +134,24 @@ async function entrar(usuario) {
   } else db.sincronizar();
   equipo = await db.perfiles();
   yo = equipo.find(p => p.id === usuario.id);
+  // Vendedor de la app: entra a su panel de clientes (y puede pasar a su clínica si también tiene una).
+  if (navigator.onLine && !sessionStorage.getItem('ver-clinica')) {
+    const { data: vendedor } = await sb.rpc('soy_vendedor').then(r => r, () => ({}));
+    if (vendedor) return abrirPanelVendedor($app, {
+      cargar: async () => { const { data, error } = await sb.rpc('metricas_plataforma'); if (error) throw error; return data; },
+      cambiarPlan: async (id, plan, hasta) => { const { error } = await sb.rpc('cambiar_plan', { p_clinica: id, p_plan: plan, p_hasta: hasta }); if (error) throw error; },
+      salir: () => sb.auth.signOut().then(() => location.reload()),
+      irClinica: yo?.clinica_id ? () => { sessionStorage.setItem('ver-clinica', '1'); entrar(usuario); } : null
+    });
+  }
   if (yo && !yo.clinica_id) {
     // ¿Lo invitaron a una clínica? Si no, puede crear la suya.
     const { data: unida } = await sb.rpc('aceptar_invitacion');
     if (!unida) {
       const { data: tutor } = await sb.rpc('soy_tutor');
       if (tutor) return abrirPortalTutor(async () => (await sb.rpc('mi_historial')).data || [], () => sb.auth.signOut().then(() => location.reload()),
-        async (mensajes, paciente_id) => { const { data, error } = await sb.functions.invoke('bianca', { body: { mensajes, paciente_id } }); if (error || !data?.texto) throw error || new Error('sin respuesta'); return data.texto; });
+        async (mensajes, paciente_id) => { const { data, error } = await sb.functions.invoke('bianca', { body: { mensajes, paciente_id } }); if (error || !data?.texto) throw error || new Error('sin respuesta'); return data.texto; },
+        async p => { const { error } = await sb.rpc('actualizar_mis_datos', { p }); if (error) throw error; });
       return pantallaCrearClinica(usuario);
     }
     await db.sincronizar();
@@ -203,13 +215,43 @@ function entrarDemo() {
 }
 
 function pantallaSinConfigurar() {
-  $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
+  $app.innerHTML = `<div class="login"><div class="tarjeta ancha"><img src="iconos/icono-192.png" alt="">
     <h1>${esc(PRODUCTO)}</h1>
-    <p class="sutil">Falta conectar la base de datos de la clínica (archivo <code>config.js</code>). Mientras tanto puedes probar la app con datos de ejemplo que quedan solo en este equipo.</p>
-    <button class="btn" id="demo">Probar con datos de ejemplo</button>
-    <button class="btn sec" id="demo-tutor" style="margin-top:8px">Ver el portal del tutor (ejemplo)</button></div></div>`;
+    <p class="sutil" style="text-align:center">Prueba la app con datos de ejemplo que quedan solo en este equipo. Elige cómo quieres verla:</p>
+    <div class="versiones">
+      <button class="version" id="demo"><b>Clínica veterinaria</b><span>Administrador, veterinario o recepción: agenda, fichas, recetas y equipo.</span></button>
+      <button class="version" id="demo-tutor"><b>Tutor de una mascota</b><span>Historial de sus mascotas, vacunas, citas, recetas, sus datos y Bianca.</span></button>
+      <button class="version" id="demo-vendedor"><b>Vendedor de la app</b><span>Tus clínicas clientes, planes y cómo usan el servicio.</span></button>
+    </div>
+    <p style="text-align:center;margin:14px 0 0"><a href="#" id="ver-instalar">Cómo instalar la app en tu equipo</a></p></div></div>`;
   document.getElementById('demo').onclick = entrarDemo;
   document.getElementById('demo-tutor').onclick = portalDemo;
+  document.getElementById('demo-vendedor').onclick = () => abrirPanelVendedor($app, { cargar: async () => metricasDemo(), cambiarPlan: async () => { }, salir: () => location.reload(), demo: true });
+  document.getElementById('ver-instalar').onclick = e => { e.preventDefault(); dialogoInstalar(); };
+}
+
+// Cómo instalar la app en cada sistema. Siempre desde la dirección oficial con candado (https).
+function dialogoInstalar() {
+  const ua = navigator.userAgent;
+  const so = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : /Mac/.test(ua) ? 'mac' : 'windows';
+  const pasos = {
+    windows: ['Windows', 'Abre la app en <b>Microsoft Edge</b> o <b>Google Chrome</b>.', 'Toca el ícono de instalar en la barra de direcciones (un monitor con una flecha), o el menú ⋯ → <b>Aplicaciones → Instalar esta aplicación</b>.', 'Queda en el menú Inicio y en la barra de tareas, en su propia ventana.'],
+    mac: ['Mac', 'En <b>Safari</b> (macOS Sonoma o más nuevo): menú Archivo → <b>Agregar al Dock</b>.', 'En <b>Chrome</b> o <b>Edge</b>: ícono de instalar en la barra de direcciones.', 'Queda en el Dock y en Aplicaciones, en su propia ventana.'],
+    android: ['Android', 'Abre la app en <b>Chrome</b>.', 'Toca <b>Instalar app</b> en el aviso de abajo, o el menú ⋮ → <b>Instalar app</b> / <b>Agregar a la pantalla principal</b>.', 'Queda como una app más, con su ícono, y funciona sin señal.'],
+    ios: ['iPhone y iPad', 'Abre la app en <b>Safari</b>.', 'Toca <b>Compartir</b> (el cuadrado con la flecha) → <b>Agregar a inicio</b>.', 'Ábrela siempre desde ese ícono: así funciona sin señal y a pantalla completa.']
+  };
+  const bloque = k => `<details${k === so ? ' open' : ''}><summary>${pasos[k][0]}${k === so ? ' · este equipo' : ''}</summary><ol>${pasos[k].slice(1).map(x => `<li>${x}</li>`).join('')}</ol></details>`;
+  dialogo(`<h2>Instalar la app</h2>
+    <p class="sutil">No se descarga ningún archivo ni instalador: se instala desde el navegador, igual en todos los equipos, y se actualiza sola.</p>
+    <div class="instalar">${['windows', 'mac', 'android', 'ios'].map(bloque).join('')}</div>
+    <h3>Para instalarla de forma segura</h3>
+    <ul class="seguro">
+      <li>Instálala solo desde la dirección oficial que te dio tu clínica, con el <b>candado</b> en la barra (https).</li>
+      <li>La app no pide permisos del equipo (cámara, contactos, archivos) y no instala programas.</li>
+      <li>Cada persona entra con su propia cuenta. Si el equipo es compartido, usa <b>Cerrar sesión</b>: así se borra la copia de los datos guardada en ese equipo.</li>
+      <li>Protege el equipo con clave o huella: la app guarda una copia para trabajar sin señal.</li>
+    </ul>
+    <div class="acciones"><button class="btn" data-cerrar>Entendido</button></div>`);
 }
 
 function pantallaLogin(mensaje = '') {
@@ -223,7 +265,9 @@ function pantallaLogin(mensaje = '') {
       <p class="sutil" id="msg">${esc(mensaje)}</p>
       <a href="#" id="olvide" class="sutil">Olvidé mi contraseña</a>
       <a href="#" id="registro" class="sutil">¿Primera vez? Crear una cuenta</a>
+      <a href="#" id="ver-instalar" class="sutil">Cómo instalar la app</a>
     </form></div></div>`;
+  document.getElementById('ver-instalar').onclick = e => { e.preventDefault(); dialogoInstalar(); };
   const f = document.getElementById('f-login'), msg = document.getElementById('msg');
   let creando = false;
   document.getElementById('registro').onclick = e => {
@@ -334,7 +378,7 @@ function bloques(vet, dia) {
 }
 
 // Colores fijos por profesional (según su orden en el equipo).
-const COLORES_VET = ['#1f9e99', '#8a6fd6', '#e07b9b', '#5f9fd6', '#5fa872', '#c9973f', '#9a7b66'];
+const COLORES_VET = ['#3fb8b2', '#a08ae6', '#ec9ab2', '#7fb6e6', '#7cc08d', '#dcb05c', '#b39a87'];
 const colorVet = v => { const i = veterinarios().indexOf(v); return COLORES_VET[(i < 0 ? 6 : i) % COLORES_VET.length]; };
 const lunes = d => sumarDias(d, -((d.getDay() + 6) % 7));
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -634,9 +678,12 @@ async function vistaPaciente(el, r) {
       ${dato('Último peso', consultas.find(c => c.peso_kg)?.peso_kg ? consultas.find(c => c.peso_kg).peso_kg + ' kg' : '')}
     </div>
     ${p.alergias ? `<p style="margin:10px 0 0"><span class="chip cancelada">Alergias</span> ${esc(p.alergias)}</p>` : ''}
-    ${p.notas ? `<p class="sutil" style="margin:8px 0 0;white-space:pre-wrap">${esc(p.notas)}</p>` : ''}</div>
+    ${p.notas ? `<p class="sutil" style="margin:8px 0 0;white-space:pre-wrap">${esc(p.notas)}</p>` : ''}
+    ${p.nota_tutor ? `<p class="nota-tutor"><span class="chip tutor">Dice el tutor</span> ${esc(p.nota_tutor)}</p>` : ''}
+    ${p.actualizado_tutor ? `<p class="sutil" style="margin:6px 0 0">El tutor actualizó datos de esta mascota el ${esc(fechaCorta(p.actualizado_tutor))}.</p>` : ''}</div>
     ${t ? `<div class="tarjeta"><div class="fila"><span class="crece"><span class="sutil">Tutor</span><br><b>${esc(t.nombre)}</b>
-        <span class="sutil">${[t.rut, t.telefono, t.correo].filter(Boolean).map(esc).join(' · ')}</span></span>
+        <span class="sutil">${[t.rut, t.telefono, t.correo, t.direccion].filter(Boolean).map(esc).join(' · ')}</span>
+        ${t.actualizado_tutor ? `<span class="chip tutor" title="${esc(fechaCorta(t.actualizado_tutor))}">Actualizado por el tutor · ${esc(fechaCorta(t.actualizado_tutor))}</span>` : ''}</span>
         ${t.telefono ? `<a class="btn chico sec" href="tel:${esc(t.telefono.replace(/[^\d+]/g, ''))}">Llamar</a>` : ''}
         ${numeroWA(t.telefono) ? `<a class="btn chico wa" href="https://wa.me/${numeroWA(t.telefono)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
         <button class="btn chico sec" id="ed-tutor">Editar tutor</button></div>
@@ -835,7 +882,9 @@ async function vistaEquipo(el) {
     ${invitaciones.length ? `<h2>Invitaciones pendientes</h2><div class="lista">${invitaciones.map(i => `<div class="item"><span class="crece"><b>${esc(i.correo)}</b>
       <span class="sutil">${ROLES[i.rol]} · debe crear su cuenta en esta app con ese correo</span></span>
       <button class="btn chico peligro" data-inv="${i.id}">Quitar</button></div>`).join('')}</div>` : ''}
+    <h2>Este equipo</h2><div class="fila"><button class="btn sec" id="instalar">Cómo instalar la app</button></div>
     ${db.demo ? '<h2>Modo prueba</h2><div class="fila"><button class="btn sec" id="ver-tutor">Ver el portal del tutor de Camila Rojas</button><button class="btn peligro" id="reiniciar">Borrar cambios y volver a los datos de ejemplo</button></div>' : ''}`;
+  el.querySelector('#instalar').onclick = dialogoInstalar;
   el.querySelector('#ver-tutor')?.addEventListener('click', portalDemo);
   el.querySelector('#reiniciar')?.addEventListener('click', () => { db.reiniciar(); avisar('Datos de ejemplo restaurados'); location.reload(); });
   el.querySelectorAll('[data-inv]').forEach(b => b.onclick = async () => { await intentar(() => db.borrar('invitaciones', b.dataset.inv), 'Invitación quitada'); mostrar(); });
@@ -1044,12 +1093,48 @@ function dialogoEnviar(doc) {
 }
 
 // ================= Portal del tutor =================
-function portalDemo() {
-  const d = demo();
-  abrirPortalTutor(async () => d.miHistorial('camila@example.com'), () => location.reload());
+// El tutor corrige sus datos de contacto y algunos datos de sus mascotas. La clínica lo ve marcado en la ficha.
+function dialogoMisDatos(datos, guardar) {
+  const t = datos[0]?.tutor || {};
+  const v = (x) => esc(x ?? '');
+  dialogo(`<h2>Mis datos</h2>
+    <p class="sutil">Lo que cambies aquí le llega a ${datos.length > 1 || new Set(datos.map(m => m.clinica?.nombre)).size > 1 ? 'las clínicas que te atienden' : esc(datos[0]?.clinica?.nombre || 'tu clínica')} y queda marcado como actualizado por ti. Tu correo no se cambia aquí: es tu forma de entrar.</p>
+    <form class="grid" id="f-mis">
+      <label>Nombre<input name="nombre" value="${v(t.nombre)}" required maxlength="120"></label>
+      <label>Teléfono<input name="telefono" type="tel" value="${v(t.telefono)}" maxlength="40" placeholder="+56 9 …"></label>
+      <label class="ancho">Dirección<input name="direccion" value="${v(t.direccion)}" maxlength="200"></label>
+      <label>RUT<input name="rut" value="${v(t.rut)}" maxlength="20"></label>
+      <label class="check"><input type="checkbox" name="acepta_ofertas"${t.acepta_ofertas ? ' checked' : ''}> Quiero recibir novedades de la clínica</label>
+      ${datos.map((m, i) => { const p = m.paciente; return `<fieldset class="ancho mascota-datos"><legend>${esc(p.nombre)} <span class="sutil">· ${esc(p.especie)}</span></legend><div class="grid-2">
+        <label>Color<input name="color_${i}" value="${v(p.color)}" maxlength="60"></label>
+        <label>Microchip<input name="chip_${i}" value="${v(p.chip)}" maxlength="40" inputmode="numeric"></label>
+        <label>Fecha de nacimiento<input name="nacimiento_${i}" type="date" value="${v(p.nacimiento)}"></label>
+        <label class="check"><input type="checkbox" name="esterilizado_${i}"${p.esterilizado ? ' checked' : ''}> Esterilizado</label>
+        <label class="ancho">Algo que la clínica deba saber<textarea name="nota_tutor_${i}" maxlength="1000" placeholder="Ej.: come solo alimento seco, se pone nervioso con otros perros, toma un remedio…">${v(p.nota_tutor)}</textarea></label>
+      </div></fieldset>`; }).join('')}
+      <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Guardar</button></div>
+    </form>`, d => {
+    const f = d.querySelector('#f-mis');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const x = new FormData(f), b = f.querySelector('button:not([type=button])'); b.disabled = true;
+      const payload = {
+        tutor: { nombre: x.get('nombre'), telefono: x.get('telefono'), direccion: x.get('direccion'), rut: x.get('rut'), acepta_ofertas: x.get('acepta_ofertas') === 'on' },
+        mascotas: datos.map((m, i) => ({ id: m.paciente.id, color: x.get('color_' + i), chip: x.get('chip_' + i), nacimiento: x.get('nacimiento_' + i),
+          esterilizado: x.get('esterilizado_' + i) === 'on', nota_tutor: x.get('nota_tutor_' + i) }))
+      };
+      try { await guardar(payload); d.close(); avisar('Datos actualizados. La clínica ya los ve.'); }
+      catch (err) { b.disabled = false; avisar('No se pudo guardar: ' + (err.message || err), true); }
+    };
+  });
 }
 
-async function abrirPortalTutor(cargar, salir, preguntarIA = null) {
+function portalDemo() {
+  const d = demo();
+  abrirPortalTutor(async () => d.miHistorial('camila@example.com'), () => location.reload(), null, async p => d.actualizarMisDatos('camila@example.com', p));
+}
+
+async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos = null) {
   $app.innerHTML = '<p class="cargando">Cargando el historial de tus mascotas…</p>';
   let datos;
   try { datos = await cargar(); } catch (e) { $app.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; return; }
@@ -1068,7 +1153,7 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null) {
     const wa = numeroWA(c.telefono);
     $app.innerHTML = `<div class="portal">
       <header>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : ''}<div class="crece"><h1 style="margin:0">Mis mascotas</h1><span class="sutil">${esc(c.nombre || '')}</span></div>
-        <button class="btn chico sec" id="salir">Salir</button></header>
+        ${guardarDatos ? '<button class="btn chico sec" id="mis-datos">Mis datos</button>' : ''}<button class="btn chico sec" id="salir">Salir</button></header>
       ${datos.length > 1 ? `<div class="mascotas">${datos.map((x, i) => `<button class="btn ${i === actual ? '' : 'sec'}" data-m="${i}">${esc(x.paciente.nombre)}</button>`).join('')}</div>` : ''}
       <div class="tarjeta"><h2 style="margin-top:0">${esc(p.nombre)} <span class="chip">${esc(p.especie)}</span>${p.fallecido ? ' <span class="chip cancelada">Fallecido</span>' : ''}</h2>
         <div class="ficha-datos">${[['Raza', p.raza], ['Sexo', p.sexo ? p.sexo + (p.esterilizado ? ' (esterilizado)' : '') : ''], ['Edad', p.nacimiento ? edad(p.nacimiento) : ''],
@@ -1093,8 +1178,12 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null) {
         : `<div class="hito doc tarjeta fila"><span class="crece"><b>${esc(fechaCorta(h.d.fecha))} · ${h.d.tipo === 'receta' ? 'Receta' : 'Orden de exámenes'} N° ${esc(h.d.folio)}</b>
             ${h.d.anulado ? ' <span class="chip cancelada">Anulada</span>' : ''}<br><span class="sutil">${esc(resumenDoc(h.d))}</span></span>
             <button class="btn chico sec" data-doc="${i}">Descargar PDF</button></div>`).join('')}</div>` : '<p class="vacio">Aún no hay registros.</p>'}
+      <p class="sutil" style="text-align:center;margin-top:24px"><a href="#" id="p-instalar">Instalar la app en este equipo</a></p>
     </div>`;
+    document.getElementById('p-instalar').onclick = e => { e.preventDefault(); dialogoInstalar(); };
     document.getElementById('salir').onclick = salir;
+    const bMis = document.getElementById('mis-datos');
+    if (bMis) bMis.onclick = () => dialogoMisDatos(datos, async payload => { await guardarDatos(payload); datos = await cargar(); pintar(); });
     // Anclas para que Bianca lleve al tutor a cada parte.
     const marcar = (sel, id) => { const e = $app.querySelector(sel); if (e) e.id = id; };
     marcar('.portal .tarjeta .fila', 'b-contacto'); marcar('.mascotas', 'b-mascotas'); marcar('.hito.doc', 'b-documentos'); marcar('.linea details.diagramas', 'b-mapa');
