@@ -431,3 +431,25 @@ revoke all on function public.soy_tutor() from public, anon;
 revoke all on function public.mi_historial() from public, anon;
 grant execute on function public.soy_tutor() to authenticated;
 grant execute on function public.mi_historial() to authenticated;
+
+-- ================= Bianca (asistente de tutores) =================
+-- Cuenta las preguntas con IA de cada tutor por día. La usa solo la función "bianca" con la clave de servicio.
+create table if not exists public.bianca_uso (
+  usuario uuid not null references auth.users(id) on delete cascade,
+  dia date not null default (now() at time zone 'America/Santiago')::date,
+  preguntas int not null default 0,
+  primary key (usuario, dia)
+);
+alter table public.bianca_uso enable row level security;
+
+create or replace function public.bianca_contar(p_usuario uuid, p_limite int) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  insert into public.bianca_uso as u (usuario, dia, preguntas) values (p_usuario, (now() at time zone 'America/Santiago')::date, 1)
+  on conflict (usuario, dia) do update set preguntas = u.preguntas + 1
+  returning preguntas into n;
+  return n <= p_limite;
+end $$;
+revoke all on function public.bianca_contar(uuid, int) from public, anon, authenticated;
+grant execute on function public.bianca_contar(uuid, int) to service_role;

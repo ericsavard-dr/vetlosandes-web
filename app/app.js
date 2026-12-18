@@ -3,6 +3,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, PRODUCTO } from './config.js';
 import { armarContenido, generarPDF, huella, nuevoCodigo, nombreArchivo, EXAMENES } from './documentos.js';
 import { demo } from './datos.js';
 import { crearLocal } from './local.js';
+import { montarBianca } from './bianca.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
 
 // Muestra (solo lectura) el mapa del cuerpo y el odontograma guardados en una consulta.
@@ -137,7 +138,8 @@ async function entrar(usuario) {
     const { data: unida } = await sb.rpc('aceptar_invitacion');
     if (!unida) {
       const { data: tutor } = await sb.rpc('soy_tutor');
-      if (tutor) return abrirPortalTutor(async () => (await sb.rpc('mi_historial')).data || [], () => sb.auth.signOut().then(() => location.reload()));
+      if (tutor) return abrirPortalTutor(async () => (await sb.rpc('mi_historial')).data || [], () => sb.auth.signOut().then(() => location.reload()),
+        async (mensajes, paciente_id) => { const { data, error } = await sb.functions.invoke('bianca', { body: { mensajes, paciente_id } }); if (error || !data?.texto) throw error || new Error('sin respuesta'); return data.texto; });
       return pantallaCrearClinica(usuario);
     }
     await db.sincronizar();
@@ -987,7 +989,7 @@ function portalDemo() {
   abrirPortalTutor(async () => d.miHistorial('camila@example.com'), () => location.reload());
 }
 
-async function abrirPortalTutor(cargar, salir) {
+async function abrirPortalTutor(cargar, salir, preguntarIA = null) {
   $app.innerHTML = '<p class="cargando">Cargando el historial de tus mascotas…</p>';
   let datos;
   try { datos = await cargar(); } catch (e) { $app.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; return; }
@@ -1033,6 +1035,10 @@ async function abrirPortalTutor(cargar, salir) {
             <button class="btn chico sec" data-doc="${i}">Descargar PDF</button></div>`).join('')}</div>` : '<p class="vacio">Aún no hay registros.</p>'}
     </div>`;
     document.getElementById('salir').onclick = salir;
+    // Anclas para que Bianca lleve al tutor a cada parte.
+    const marcar = (sel, id) => { const e = $app.querySelector(sel); if (e) e.id = id; };
+    marcar('.portal .tarjeta .fila', 'b-contacto'); marcar('.mascotas', 'b-mascotas'); marcar('.hito.doc', 'b-documentos'); marcar('.linea details.diagramas', 'b-mapa');
+    $app.querySelectorAll('.portal > h2').forEach(h => { const t = h.textContent; h.id = /citas/i.test(t) ? 'b-citas' : /vacunas/i.test(t) ? 'b-vacunas' : /Historial/.test(t) ? 'b-historial' : ''; });
     $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { actual = Number(b.dataset.m); pintar(); });
     $app.querySelectorAll('[data-doc]').forEach(b => b.onclick = async () => {
       const d = hitos[Number(b.dataset.doc)].d; b.disabled = true;
@@ -1041,6 +1047,15 @@ async function abrirPortalTutor(cargar, salir) {
     });
   };
   pintar();
+  if (datos.length) montarBianca({
+    datos: () => ({ m: datos[actual], total: datos.length }), preguntarIA,
+    irA: lugar => {
+      const e = document.getElementById('b-' + lugar) || document.getElementById('b-historial'); if (!e) return;
+      if (e.tagName === 'DETAILS') e.open = true;
+      e.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      e.classList.remove('destello'); void e.offsetWidth; e.classList.add('destello');
+    }
+  });
 }
 
 iniciar();
