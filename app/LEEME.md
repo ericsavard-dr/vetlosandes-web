@@ -10,7 +10,7 @@ Carpeta independiente del sitio: no comparte código con vetlosandes.cl y se pue
 |---|---|
 | Clínicas | Cualquier persona crea una cuenta y registra su clínica (queda como administrador). Datos, logo y duración de citas en **Clínica**. |
 | Equipo | El administrador invita por correo con un rol (administrador, veterinario, recepción). Cada profesional define su nombre en la agenda, horario, RUT, título y firma. |
-| Agenda | Día a día por profesional, con horas libres según su horario. Las reservas de la web aparecen marcadas "Web". Avisa si dos citas chocan. |
+| Agenda | Vista por día, semana o mes, con todo el equipo junto o un profesional a la vez (cada uno con su color). Muestra las horas libres según el horario de cada uno. Las reservas de la web aparecen marcadas "Web". Avisa si dos citas chocan. |
 | Fichas clínicas | Tutores, mascotas, consultas, vacunas y antiparasitarios con próxima dosis. |
 | Mapa del cuerpo | En cada consulta, silueta de perro o gato con los órganos por sistema (piel, músculo-esquelético, nervioso, ojos, oídos, boca, respiratorio, cardiovascular, digestivo, urinario, reproductor). Se toca el lugar afectado y se registra qué tiene (dolor, inflamación, herida, masa, cojera…), intensidad 0-10, lado, desde cuándo y cómo le afecta. |
 | Odontograma | Perro (42 piezas) y gato (30), numeración Triadan. Estados: sarro, gingivitis, fractura, caries, reabsorción (FORL), movilidad, extracción, ausente, tratado, con nota por pieza. |
