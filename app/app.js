@@ -334,7 +334,7 @@ function bloques(vet, dia) {
 }
 
 // Colores fijos por profesional (según su orden en el equipo).
-const COLORES_VET = ['#1f63a8', '#d9622b', '#2e8b57', '#8e44ad', '#0e8a8a', '#b03a5b', '#7a6a12'];
+const COLORES_VET = ['#1f9e99', '#8a6fd6', '#e07b9b', '#5f9fd6', '#5fa872', '#c9973f', '#9a7b66'];
 const colorVet = v => { const i = veterinarios().indexOf(v); return COLORES_VET[(i < 0 ? 6 : i) % COLORES_VET.length]; };
 const lunes = d => sumarDias(d, -((d.getDay() + 6) % 7));
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -876,7 +876,7 @@ function dialogoPerfil(p) {
       const pintarFirma = src => { ctx.clearRect(0, 0, pad.width, pad.height); if (!src) return; const im = new Image(); im.onload = () => {
         const e = Math.min(pad.width / im.width, pad.height / im.height); ctx.drawImage(im, (pad.width - im.width * e) / 2, (pad.height - im.height * e) / 2, im.width * e, im.height * e); }; im.src = src; };
       pintarFirma(firma);
-      ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f2a4a';
+      ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2d2b36';
       const punto = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
       let dibujando = false;
       pad.onpointerdown = e => { dibujando = true; rayado = true; pad.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };

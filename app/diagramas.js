@@ -46,19 +46,19 @@ export function odontogramaSVG(especie, valor = {}, { seleccion } = {}) {
       const y = f.arriba ? f.y : f.y;
       const sel = seleccion === String(codigo);
       svg += `<g class="pieza" data-pieza="${codigo}" tabindex="0" role="button" aria-label="Pieza ${codigo} ${NOMBRE_TIPO[t]}: ${esc(est)}">
-        <path d="${forma(t, x, f.arriba ? y : y, w, h, f.arriba)}" fill="${color}" stroke="${sel ? '#1f63a8' : '#0f2a4a'}" stroke-width="${sel ? 3 : 1.3}"/>
+        <path d="${forma(t, x, f.arriba ? y : y, w, h, f.arriba)}" fill="${color}" stroke="${sel ? '#7457c8' : '#3d3650'}" stroke-width="${sel ? 3 : 1.3}"/>
         ${est === 'Ausente' || est === 'Extraído' ? `<path d="M${x},${f.arriba ? y : y - h} L${x + w},${f.arriba ? y + h : y}" stroke="#c0392b" stroke-width="2"/>` : ''}
-        <text x="${x + w / 2}" y="${(f.arriba ? y - 6 : y + 14) + (t === 'incisivo' ? (codigo % 2 ? 0 : (f.arriba ? -9 : 9)) : 0)}" text-anchor="middle" font-size="${t === 'incisivo' ? 8 : 9}" fill="#5e6b78">${codigo}</text>
-        ${valor[codigo]?.nota ? `<circle cx="${x + w - 2}" cy="${f.arriba ? y + h + 5 : y - h - 5}" r="3" fill="#1f63a8"/>` : ''}
+        <text x="${x + w / 2}" y="${(f.arriba ? y - 6 : y + 14) + (t === 'incisivo' ? (codigo % 2 ? 0 : (f.arriba ? -9 : 9)) : 0)}" text-anchor="middle" font-size="${t === 'incisivo' ? 8 : 9}" fill="#6b6777">${codigo}</text>
+        ${valor[codigo]?.nota ? `<circle cx="${x + w - 2}" cy="${f.arriba ? y + h + 5 : y - h - 5}" r="3" fill="#7457c8"/>` : ''}
       </g>`;
       x += w + sep;
     };
     f.izq.forEach(dibujar); x = centro + 6; f.der.forEach(dibujar);
   });
   return `<svg viewBox="0 0 660 240" class="odontograma" style="width:100%;max-width:760px;display:block;margin:auto">
-    <line x1="330" y1="10" x2="330" y2="222" stroke="#d9e0e7" stroke-dasharray="4 4"/><line x1="20" y1="115" x2="640" y2="115" stroke="#d9e0e7" stroke-dasharray="4 4"/>
-    <text x="22" y="108" font-size="11" fill="#5e6b78">Derecha</text><text x="638" y="108" font-size="11" fill="#5e6b78" text-anchor="end">Izquierda</text>
-    <text x="330" y="128" font-size="10" fill="#5e6b78" text-anchor="middle">Superior ↑ · Inferior ↓</text>${svg}</svg>`;
+    <line x1="330" y1="10" x2="330" y2="222" stroke="#ebe4da" stroke-dasharray="4 4"/><line x1="20" y1="115" x2="640" y2="115" stroke="#ebe4da" stroke-dasharray="4 4"/>
+    <text x="22" y="108" font-size="11" fill="#6b6777">Derecha</text><text x="638" y="108" font-size="11" fill="#6b6777" text-anchor="end">Izquierda</text>
+    <text x="330" y="128" font-size="10" fill="#6b6777" text-anchor="middle">Superior ↑ · Inferior ↓</text>${svg}</svg>`;
 }
 
 export function resumenOdontograma(valor = {}) {
@@ -75,7 +75,7 @@ export function editorOdontograma(caja, especie, valorInicial = {}) {
   const pintar = () => {
     caja.innerHTML = `
       <div class="fila" style="margin-bottom:8px;gap:6px">${Object.entries(ESTADOS_DIENTE).map(([e, c]) =>
-        `<button type="button" class="btn chico ${e === estadoActivo ? '' : 'sec'}" data-estado="${esc(e)}"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid #0f2a4a;background:${c}"></span>${esc(e)}</button>`).join('')}</div>
+        `<button type="button" class="btn chico ${e === estadoActivo ? '' : 'sec'}" data-estado="${esc(e)}"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid #3d3650;background:${c}"></span>${esc(e)}</button>`).join('')}</div>
       <p class="sutil" style="margin:0 0 6px">Elige un estado y toca las piezas para marcarlas. Toca de nuevo para volver a "Sano". La última pieza tocada se puede anotar abajo.</p>
       ${odontogramaSVG(especie, valor, { seleccion: sel })}
       <div id="det" class="fila" style="margin-top:8px"></div>
@@ -210,9 +210,9 @@ function panel(especie, vista, dx) {
     ${vista === 'dorsal' ? `<path class="pliegue" d="M${100 - GEO[especie].ancho + 6},${GEO[especie].cuello + 6} Q100,${GEO[especie].cuello + 20} ${100 + GEO[especie].ancho - 6},${GEO[especie].cuello + 6}"/>`
       : `<path class="pliegue" d="M100,${GEO[especie].cuello + 8} L100,${GEO[especie].torax - 10}"/>`}
     <g class="organos">${organos(especie, vista).map(([z, f]) => `<g data-z="${z}">${f}</g>`).join('')}</g>
-    <text x="100" y="${especie === 'gato' ? 404 : 396}" text-anchor="middle" font-size="12" font-weight="700" fill="#5e6b78">${vista === 'dorsal' ? 'Dorsal (lomo)' : 'Ventral (vientre)'}</text>
-    <text x="8" y="200" font-size="10" fill="#9fb3c8" transform="rotate(-90 8 200)" text-anchor="middle">${vista === 'dorsal' ? 'Izquierdo' : 'Derecho'}</text>
-    <text x="192" y="200" font-size="10" fill="#9fb3c8" transform="rotate(90 192 200)" text-anchor="middle">${vista === 'dorsal' ? 'Derecho' : 'Izquierdo'}</text>
+    <text x="100" y="${especie === 'gato' ? 404 : 396}" text-anchor="middle" font-size="12" font-weight="700" fill="#6b6777">${vista === 'dorsal' ? 'Dorsal (lomo)' : 'Ventral (vientre)'}</text>
+    <text x="8" y="200" font-size="10" fill="#b8acd8" transform="rotate(-90 8 200)" text-anchor="middle">${vista === 'dorsal' ? 'Izquierdo' : 'Derecho'}</text>
+    <text x="192" y="200" font-size="10" fill="#b8acd8" transform="rotate(90 192 200)" text-anchor="middle">${vista === 'dorsal' ? 'Derecho' : 'Izquierdo'}</text>
   </g>`;
 }
 
@@ -227,9 +227,9 @@ export function mapaSVG(especie, hallazgos = [], { sistema = null, interactivo =
   }).join('');
   return `<svg id="${uid}" viewBox="0 0 420 430" class="mapa-cuerpo ${interactivo ? 'interactivo' : ''}" data-especie="${especie}" style="width:100%;max-width:520px;display:block;margin:auto;touch-action:manipulation">
     <style>
-      #${uid} .silueta{fill:#f3f8fc;stroke:#2b3b4c;stroke-width:1.6;stroke-linejoin:round}
-      #${uid} .pliegue{fill:none;stroke:#b8c7d6;stroke-width:1.2;stroke-dasharray:3 4}
-      #${uid} .organos [data-z] *{fill:#dfe8f1;stroke:#9fb3c8;stroke-width:1}
+      #${uid} .silueta{fill:#f7f5fc;stroke:#3d3650;stroke-width:1.6;stroke-linejoin:round}
+      #${uid} .pliegue{fill:none;stroke:#cfc6e6;stroke-width:1.2;stroke-dasharray:3 4}
+      #${uid} .organos [data-z] *{fill:#ece7f7;stroke:#b8acd8;stroke-width:1}
       #${uid} .organos [data-z] [fill=none]{fill:none}
       ${sistema ? '#${uid} .organos [data-z] *{opacity:.35}' : ''}
       ${zonasSistema ? [...zonasSistema].map(z => `#${uid} .organos [data-z="${z}"] *{fill:${color}77;stroke:${color};stroke-width:2;opacity:1}
@@ -237,7 +237,7 @@ export function mapaSVG(especie, hallazgos = [], { sistema = null, interactivo =
       ${zonasSistema?.has('piel') ? `#${uid} .silueta{stroke:${color};stroke-width:3;fill:${color}14}` : ''}
       ${zonasSistema && ['pata-ant-izq', 'cola', 'columna', 'cuello'].some(z => zonasSistema.has(z)) ? `#${uid} .silueta{stroke:${color};stroke-width:2.2}` : ''}
       #${uid}.interactivo .silueta,#${uid}.interactivo [data-z]{cursor:crosshair}
-      #${uid}.interactivo [data-z]:hover *{stroke:#1f63a8}
+      #${uid}.interactivo [data-z]:hover *{stroke:#7457c8}
     </style>
     ${panel(especie, 'dorsal', 0)}${panel(especie, 'ventral', 210)}${marcas}
   </svg>`;

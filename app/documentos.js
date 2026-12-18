@@ -55,7 +55,7 @@ export async function generarPDF(doc, logo) {
   const k = doc.contenido;
   const pdf = new jsPDF({ unit: 'mm', format: 'letter' });
   const W = 215.9, H = 279.4, M = 18;
-  const azul = [15, 42, 74], gris = [94, 107, 120];
+  const azul = [74, 58, 150], gris = [107, 103, 119]; // violeta de la paleta
   let y = M;
 
   // Encabezado
