@@ -340,3 +340,51 @@ create policy "profesional firma" on public.documentos for insert
 create policy "admin anula" on public.documentos for update
   using (clinica_id = public.mi_clinica() and (public.es_admin() or firmado_por = auth.uid()))
   with check (clinica_id = public.mi_clinica());
+
+-- ---------- Sincronización para trabajar sin internet ----------
+-- Cada fila guarda cuándo cambió por última vez; los borrados quedan anotados para que los equipos los repliquen.
+do $$
+declare t text;
+begin
+  foreach t in array array['clinicas','perfiles','invitaciones','tutores','pacientes','consultas','vacunas','citas','documentos'] loop
+    execute format('alter table public.%I add column if not exists actualizado timestamptz not null default now()', t);
+    execute format('create index if not exists %I on public.%I(actualizado)', t || '_actualizado', t);
+  end loop;
+end $$;
+
+create or replace function public.marcar_actualizado() returns trigger
+language plpgsql as $$
+begin new.actualizado := clock_timestamp(); return new; end $$;
+
+create table if not exists public.borrados (
+  id bigint generated always as identity primary key,
+  clinica_id uuid not null,
+  tabla text not null,
+  fila_id uuid not null,
+  en timestamptz not null default clock_timestamp()
+);
+create index if not exists borrados_clinica on public.borrados(clinica_id, en);
+alter table public.borrados enable row level security;
+drop policy if exists "equipo ve borrados" on public.borrados;
+create policy "equipo ve borrados" on public.borrados for select using (clinica_id = public.mi_clinica());
+
+create or replace function public.anotar_borrado() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.borrados (clinica_id, tabla, fila_id)
+  values (coalesce(old.clinica_id, public.mi_clinica()), tg_table_name, old.id);
+  return old;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['clinicas','perfiles','invitaciones','tutores','pacientes','consultas','vacunas','citas','documentos'] loop
+    execute format('drop trigger if exists marcar_actualizado on public.%I', t);
+    execute format('create trigger marcar_actualizado before insert or update on public.%I for each row execute function public.marcar_actualizado()', t);
+  end loop;
+  foreach t in array array['invitaciones','tutores','pacientes','consultas','vacunas','citas','documentos'] loop
+    execute format('drop trigger if exists anotar_borrado on public.%I', t);
+    execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
+  end loop;
+end $$;

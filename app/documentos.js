@@ -71,7 +71,7 @@ export async function generarPDF(doc, logo) {
   pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...gris);
   [k.clinica.direccion, [k.clinica.telefono, k.clinica.correo].filter(Boolean).join(' · '), k.clinica.rut ? 'RUT ' + k.clinica.rut : '']
     .filter(Boolean).forEach((l, i) => pdf.text(l, x0, y + 12 + i * 4.5));
-  pdf.setFont('helvetica', 'bold').setFontSize(10).setTextColor(...azul).text(`Folio N° ${String(doc.folio).padStart(6, '0')}`, W - M, y + 6, { align: 'right' });
+  pdf.setFont('helvetica', 'bold').setFontSize(10).setTextColor(...azul).text(doc.folio != null ? `Folio N° ${String(doc.folio).padStart(6, '0')}` : 'Folio por asignar', W - M, y + 6, { align: 'right' });
   pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...gris).text(fechaLarga(k.emitido || doc.fecha), W - M, y + 12, { align: 'right' });
   y += 30;
   pdf.setDrawColor(31, 99, 168).setLineWidth(0.6).line(M, y, W - M, y); y += 9;
@@ -148,4 +148,4 @@ export async function generarPDF(doc, logo) {
   return pdf;
 }
 
-export const nombreArchivo = d => `${d.tipo}-${d.folio}-${(d.contenido?.paciente?.nombre || 'paciente').replace(/[^\w-]+/g, '_')}.pdf`;
+export const nombreArchivo = d => `${d.tipo}-${d.folio ?? d.codigo}-${(d.contenido?.paciente?.nombre || 'paciente').replace(/[^\w-]+/g, '_')}.pdf`;

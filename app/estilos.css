@@ -113,3 +113,11 @@ input,select,textarea{min-width:0;max-width:100%}
   dialog .contenido{padding:16px 14px}
 }
 .item .crece > span{display:block}
+.estado-sync{position:fixed;bottom:14px;right:14px;z-index:30;border:0;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px -6px rgba(0,0,0,.3)}
+.estado-sync.ok{background:#e3f5ea;color:var(--ok)}
+.estado-sync.pendiente{background:#fff1e4;color:#a4520c}
+.estado-sync.offline{background:#fde8e6;color:var(--mal)}
+.estado-sync:empty{display:none}
+@media (max-width:760px){.estado-sync{bottom:calc(var(--nav) + 14px);right:10px}}
+.ficha-datos:empty{display:none}
+.tarjeta:has(> .ficha-datos:empty):not(:has(p)){display:none}

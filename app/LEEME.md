@@ -15,6 +15,7 @@ Carpeta independiente del sitio: no comparte código con vetlosandes.cl y se pue
 | Recetas y órdenes | Desde la ficha o desde una consulta. Al firmar se asigna folio correlativo, se estampa la firma del profesional, un QR y un código de verificación, y queda inalterable (solo se puede anular). PDF descargable y envío por correo al tutor y a otro destino (por ejemplo, un laboratorio). |
 | Verificación | `verificar.html`: farmacias o laboratorios escanean el QR y confirman que el documento existe, quién lo firmó, si está vigente y que su contenido no fue alterado (huella SHA-256). |
 | Recordatorios | Correo automático al tutor 24 h antes de cada cita (copia al profesional) y el día antes de cada próxima dosis. Botón de WhatsApp con mensaje listo. |
+| Sin internet | Cada computador y teléfono guarda una copia de los datos de su clínica y trabaja normal sin señal (fichas, agenda, recetas). Los cambios quedan en cola y se suben solos al volver la conexión; luego se bajan los del resto del equipo. Un indicador muestra "Al día", "Sin conexión" o los cambios por subir. Los correos y el folio de recetas firmadas sin señal se completan al sincronizar. La primera vez en cada equipo se necesita internet. Al cerrar sesión se borra la copia del equipo. |
 | Modo prueba | Sin conexión configurada, la app se prueba con datos de ejemplo guardados solo en ese equipo. |
 
 **Firma electrónica:** es *firma electrónica simple* según la Ley 19.799 (imagen de la firma + registro inalterable + código y huella verificables). Sirve para recetas y órdenes comunes. Las recetas de medicamentos controlados (receta retenida o cheque) siguen requiriendo el formato que exija el SAG/ISP. Una *firma electrónica avanzada* requiere un proveedor acreditado (pago) y se puede integrar más adelante.
@@ -53,6 +54,9 @@ Así cada reserva web entra a la agenda; las horas tomadas en la app dejan de ap
 - **Android (Chrome)**: menú ⋮ → *Instalar app*.
 - **iPhone (Safari)**: Compartir → *Agregar a inicio*.
 
+## SII
+Las recetas y órdenes no se informan al SII (solo boletas y facturas). Próximo paso: emitir la **boleta electrónica** de cada atención desde la app a través de un proveedor autorizado por el SII. Antimicrobianos: el SAG tiene su propio sistema de receta electrónica (antimicrobianos.sag.gob.cl, con Clave Única), sin integración para terceros.
+
 ## Para venderla a otras clínicas (próximos pasos)
 - Nombre y logo definitivos, dominio propio y repositorio propio.
 - Cobro mensual (Mercado Pago / Flow) y plan de prueba.
@@ -61,7 +65,8 @@ Así cada reserva web entra a la agenda; las horas tomadas en la app dejan de ap
 - WhatsApp automático (API de Meta, cobra por mensaje), inventario, caja y cobros.
 
 ## Archivos
-- `index.html`, `app.js`, `datos.js`, `documentos.js`, `estilos.css`: la app. `verificar.html`, `verificar.js`: verificación pública.
+- `index.html`, `app.js`, `datos.js`, `documentos.js`, `estilos.css`: la app. `local.js`: copia local y sincronización.
+- `pruebas/`: prueba automática de trabajo sin señal y sincronización entre dos equipos (servidor falso + Playwright). `verificar.html`, `verificar.js`: verificación pública.
 - `config.js`: conexión a Supabase y nombre del producto.
 - `sw.js`, `manifest.webmanifest`, `iconos/`: instalación y uso sin señal.
 - `vendor/`: librerías incluidas (Supabase 2.120.1, jsPDF 4.2.1, qrcode 1.5.4).

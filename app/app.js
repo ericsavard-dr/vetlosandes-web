@@ -1,7 +1,8 @@
 import { createClient } from './vendor/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PRODUCTO } from './config.js';
 import { armarContenido, generarPDF, huella, nuevoCodigo, nombreArchivo, EXAMENES } from './documentos.js';
-import { nube, demo } from './datos.js';
+import { demo } from './datos.js';
+import { crearLocal } from './local.js';
 
 // ================= Utilidades =================
 const $app = document.getElementById('app');
@@ -96,31 +97,61 @@ async function iniciar() {
   }
   sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   sb.auth.onAuthStateChange((evento) => { if (evento === 'PASSWORD_RECOVERY') pantallaNuevaClave(); if (evento === 'SIGNED_OUT') pantallaLogin(); });
-  const { data: { session } } = await sb.auth.getSession();
+  // Sin señal: se entra con la copia guardada en este equipo.
+  const guardado = localStorage.getItem('app-vet-usuario');
+  let session = null;
+  try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* sin red */ }
+  if (!session && guardado && !navigator.onLine) return entrar({ id: guardado });
   if (!session) return pantallaLogin();
   if (llegoDeInvitacion) return pantallaNuevaClave();
   await entrar(session.user);
 }
 
 async function entrar(usuario) {
-  db = nube(sb);
-  try { equipo = await db.perfiles(); } catch (e) { equipo = []; }
+  db?.cerrar?.();
+  db = await crearLocal(sb, usuario.id, { generarPDFBase64: async d => (await generarPDF(d, clinica?.logo)).output('datauristring').split(',')[1] });
+  localStorage.setItem('app-vet-usuario', usuario.id);
+  if (!(await db.tieneDatos())) {
+    if (!navigator.onLine) { $app.innerHTML = '<div class="login"><div class="tarjeta"><h1>Sin conexión</h1><p>La primera vez en este equipo se necesita internet para descargar los datos de la clínica.</p></div></div>'; return; }
+    $app.innerHTML = '<p class="cargando">Descargando los datos de la clínica a este equipo…</p>';
+    await db.sincronizar();
+  } else db.sincronizar();
+  equipo = await db.perfiles();
   yo = equipo.find(p => p.id === usuario.id);
   if (yo && !yo.clinica_id) {
     // ¿Lo invitaron a una clínica? Si no, puede crear la suya.
     const { data: unida } = await sb.rpc('aceptar_invitacion');
     if (!unida) return pantallaCrearClinica(usuario);
+    await db.sincronizar();
     equipo = await db.perfiles(); yo = equipo.find(p => p.id === usuario.id);
   }
   if (!yo || !yo.activo) {
     $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
-      <h1>Cuenta sin acceso</h1><p>Tu cuenta (${esc(usuario.email)}) no está activa en la clínica. Pide al administrador que la active en Equipo.</p>
+      <h1>Cuenta sin acceso</h1><p>Tu cuenta (${esc(usuario.email || '')}) no está activa en la clínica. Pide al administrador que la active en Equipo.</p>
       <button class="btn sec" id="salir">Cerrar sesión</button></div></div>`;
     document.getElementById('salir').onclick = () => sb.auth.signOut();
     return;
   }
   clinica = await db.clinica();
+  db.alCambiar(e => {
+    if (e.cambio) { if (!document.querySelector('dialog[open]') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) refrescarDatos(); }
+    else pintarEstado(e);
+  });
   arrancarRutas();
+}
+async function refrescarDatos() { equipo = await db.perfiles(); yo = equipo.find(p => p.id === yo.id) || yo; clinica = await db.clinica(); mostrar(); }
+
+// Indicador de conexión y cambios pendientes.
+function pintarEstado(e) {
+  const el = document.getElementById('estado-sync'); if (!el || !e) return;
+  const hora = e.ultima ? new Date(e.ultima).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) : '';
+  const txt = !e.enLinea ? `Sin conexión${e.pendientes ? ` · ${e.pendientes} cambio${e.pendientes > 1 ? 's' : ''} por subir` : ' · trabajando con la copia local'}`
+    : e.sincronizando ? 'Sincronizando…'
+    : e.pendientes ? `${e.pendientes} cambio${e.pendientes > 1 ? 's' : ''} por subir`
+    : `Al día${hora ? ' · ' + hora : ''}`;
+  el.className = 'estado-sync ' + (!e.enLinea ? 'offline' : e.pendientes || e.sincronizando ? 'pendiente' : 'ok');
+  el.textContent = txt;
+  el.title = e.errores?.length ? 'Cambios rechazados: ' + e.errores.map(x => `${x.tabla}: ${x.mensaje}`).join(' | ') : '';
 }
 
 function pantallaCrearClinica(usuario) {
@@ -243,10 +274,16 @@ function marco(activa) {
       ${enlaces.map(([r, t]) => `<a href="#/${r}" class="${r === activa ? 'activo' : ''}">${ico(r)}<span>${t}</span></a>`).join('')}
       <div class="pie">${esc(yo.nombre)}${db.demo ? ' · <b>modo prueba</b>' : ''}<br>
         <button class="btn chico sec" id="salir">${db.demo ? 'Salir del modo prueba' : 'Cerrar sesión'}</button></div>
-    </nav><main id="vista"></main></div>`;
-  document.getElementById('salir').onclick = () => {
-    if (db.demo) { localStorage.removeItem('vetlosandes-modo'); location.reload(); } else sb.auth.signOut();
+    </nav><main id="vista"></main></div>${db.demo ? '' : '<button id="estado-sync" class="estado-sync"></button>'}`;
+  document.getElementById('salir').onclick = async () => {
+    if (db.demo) { localStorage.removeItem('vetlosandes-modo'); location.reload(); return; }
+    const pend = await db.pendientes();
+    if (pend && !confirm(`Hay ${pend} cambio(s) sin subir porque no hay conexión. Si cierras sesión se perderán. ¿Cerrar igual?`)) return;
+    db.cerrar(); indexedDB.deleteDatabase('app-vet-' + yo.id); localStorage.removeItem('app-vet-usuario');
+    await sb.auth.signOut().catch(() => {}); location.reload();
   };
+  const est = document.getElementById('estado-sync');
+  if (est) { est.onclick = () => db.sincronizar(); db.estado().then(pintarEstado); }
   return document.getElementById('vista');
 }
 async function mostrar() {
@@ -549,7 +586,7 @@ async function vistaPaciente(el, r) {
       const peso = consultas.find(c => c.peso_kg)?.peso_kg;
       pest.innerHTML = (puedeFirmar ? `<div class="fila" style="margin-bottom:10px"><button class="btn" id="n-receta">+ Receta</button><button class="btn" id="n-orden">+ Orden de exámenes</button></div>` :
         '<p class="sutil">Solo veterinarios pueden emitir recetas y órdenes.</p>') + '<div class="lista">' + (documentos.length ? documentos.map(d => `
-        <div class="item"><span class="crece"><b>${d.tipo === 'receta' ? 'Receta' : 'Orden de exámenes'} N° ${d.folio}
+        <div class="item"><span class="crece"><b>${d.tipo === 'receta' ? 'Receta' : 'Orden de exámenes'} ${d.folio != null ? 'N° ' + d.folio : '(folio al sincronizar)'}
           ${d.anulado ? '<span class="chip cancelada">Anulado</span>' : ''}</b>
           <span class="sutil">${esc(fechaHora(d.fecha))} · ${esc(d.contenido?.firmante?.nombre || '')} · ${esc(resumenDoc(d))}</span>
           ${d.enviado_en ? `<span class="sutil">Enviado a ${esc((d.enviado_a || []).join(', '))} el ${esc(fechaHora(d.enviado_en))}</span>` : ''}</span>
@@ -870,7 +907,7 @@ function dialogoDocumento(tipo, paciente, { consulta_id = null, peso = null, not
         base.hash = await huella(base);
         if (!db.demo) base.firmado_por = yo.id;
         const doc = await db.crearDocumento(base);
-        avisar(`${receta ? 'Receta' : 'Orden'} N° ${doc.folio} firmada`);
+        avisar(`${receta ? 'Receta' : 'Orden'} ${doc.folio != null ? 'N° ' + doc.folio + ' ' : ''}firmada`);
         d.close();
         await descargarDocumento(doc);
         history.replaceState(null, '', `#/paciente/${paciente.id}?t=documentos`); mostrar();
@@ -891,7 +928,7 @@ async function descargarDocumento(doc, boton) {
 
 function dialogoEnviar(doc) {
   const tutor = doc.contenido?.tutor || {};
-  dialogo(`<h2>Enviar ${doc.tipo === 'receta' ? 'receta' : 'orden'} N° ${doc.folio} por correo</h2><form class="grid" id="f-env">
+  dialogo(`<h2>Enviar ${doc.tipo === 'receta' ? 'receta' : 'orden'}${doc.folio != null ? ' N° ' + doc.folio : ''} por correo</h2><form class="grid" id="f-env">
     <p class="ancho">${tutor.correo ? `Se enviará a <b>${esc(tutor.correo)}</b> (${esc(tutor.nombre)}).` : 'El tutor no tiene correo registrado.'}</p>
     <label class="ancho">También enviar a (opcional, separados por coma)<input name="extra" placeholder="laboratorio@ejemplo.cl"></label>
     ${db.demo ? '<p class="ancho sutil">En el modo prueba el envío se simula.</p>' : ''}
@@ -906,7 +943,7 @@ function dialogoEnviar(doc) {
         const pdf = await generarPDF(doc, clinica.logo);
         const base64 = pdf.output('datauristring').split(',')[1];
         const r = await db.enviarDocumento(doc.id, base64, extra);
-        avisar('Enviado a ' + r.para.join(', ')); d.close(); mostrar();
+        avisar(r.enCola ? 'Sin conexión: se enviará apenas vuelva la señal' : 'Enviado a ' + r.para.join(', ')); d.close(); mostrar();
       } catch (err) { avisar('No se pudo enviar: ' + err.message, true); b.disabled = false; b.textContent = 'Enviar PDF'; }
     };
   });
