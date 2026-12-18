@@ -74,7 +74,7 @@ export function nube(sb) {
 }
 
 // ---------------- Modo demostración ----------------
-const CLAVE = 'app-vet-demo-v3';
+const CLAVE = 'app-vet-demo-v4';
 const H_ERIC = [['09:00','13:00'],['14:00','18:00']];
 const H_ARL = [['13:00','20:00']];
 function semilla() {
@@ -96,7 +96,7 @@ function semilla() {
     clinicas: [clinica], perfiles: [yo, arl], invitaciones: [], tutores: [t1, t2], pacientes: [p1, p2, p3], documentos: [],
     consultas: [
       { id: uuid(), paciente_id: p1.id, fecha: a(-20, 10), veterinario_id: yo.id, motivo: 'Vómitos', anamnesis: '2 días con vómitos tras comer basura.', examen: 'Leve dolor abdominal, hidratada.', peso_kg: 18.4, temperatura: 38.9, diagnostico: 'Gastroenteritis alimentaria', tratamiento: 'Maropitant 1 mg/kg SC', indicaciones: 'Dieta blanda 3 días', proximo_control: f(-13),
-        hallazgos: [{ zona: 'abdomen', sistema: 'Digestivo', tipo: 'Dolor', intensidad: 6, desde: '2 días', efecto: 'No quiere comer', x: 280, y: 140 }],
+        hallazgos: [{ zona: 'abdomen', sistema: 'Digestivo', tipo: 'Dolor', intensidad: 6, desde: '2 días', efecto: 'No quiere comer', vista: 'ventral', lado: '', x: 318, y: 262 }],
         odontograma: { 104: { estado: 'Sarro moderado' }, 204: { estado: 'Sarro moderado' }, 108: { estado: 'Fractura', nota: 'Fractura de corona sin exposición pulpar' } } },
       { id: uuid(), paciente_id: p3.id, fecha: a(-5, 16), veterinario_id: arl.id, motivo: 'Control anual', anamnesis: 'Sin novedades', examen: 'Normal', peso_kg: 41.2, temperatura: 38.6, diagnostico: 'Sano', tratamiento: '', indicaciones: 'Vacuna al día', proximo_control: null }
     ],
