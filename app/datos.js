@@ -74,7 +74,7 @@ export function nube(sb) {
 }
 
 // ---------------- Modo demostración ----------------
-const CLAVE = 'app-vet-demo-v4';
+const CLAVE = 'app-vet-demo-v5';
 const H_ERIC = [['09:00','13:00'],['14:00','18:00']];
 const H_ARL = [['13:00','20:00']];
 function semilla() {
@@ -109,9 +109,32 @@ function semilla() {
     citas: [
       { id: uuid(), inicio: a(0, 10), duracion_min: 30, veterinario: 'Eric Savard', paciente_id: p1.id, tutor_id: t1.id, tutor_nombre: t1.nombre, telefono: t1.telefono, correo: t1.correo, mascota: 'Luna', especie: 'Perro', motivo: 'Control post gastroenteritis', estado: 'confirmada', origen: 'app' },
       { id: uuid(), inicio: a(0, 15, 30), duracion_min: 30, veterinario: 'Arlette Borie', tutor_nombre: 'Valentina Pérez', telefono: '9 5555 1212', correo: 'vale@example.com', mascota: 'Toby', especie: 'Perro', motivo: 'Cojea de la pata trasera', estado: 'agendada', origen: 'web' },
-      { id: uuid(), inicio: a(1, 9, 30), duracion_min: 30, veterinario: 'Eric Savard', paciente_id: p3.id, tutor_id: t2.id, tutor_nombre: t2.nombre, telefono: t2.telefono, correo: t2.correo, mascota: 'Rocky', especie: 'Perro', motivo: 'Vacuna antirrábica', estado: 'agendada', origen: 'app' }
+      { id: uuid(), inicio: a(1, 9, 30), duracion_min: 30, veterinario: 'Eric Savard', paciente_id: p3.id, tutor_id: t2.id, tutor_nombre: t2.nombre, telefono: t2.telefono, correo: t2.correo, mascota: 'Rocky', especie: 'Perro', motivo: 'Vacuna antirrábica', estado: 'agendada', origen: 'app' },
+      ...citasDeEjemplo(a, hoy)
     ]
   };
+}
+
+// Más citas de ejemplo repartidas en el mes, para ver la agenda por semana y por mes.
+function citasDeEjemplo(a, hoy) {
+  const M = [['Kiara', 'Perro', 'Francisca Soto', 'Vacuna óctuple'], ['Simba', 'Gato', 'Diego Muñoz', 'Control'], ['Coco', 'Perro', 'Javiera Rojas', 'Otitis'],
+    ['Nala', 'Gato', 'Ignacio Vera', 'Esterilización (evaluación)'], ['Max', 'Perro', 'Camila Díaz', 'Cojera'], ['Pelusa', 'Conejo', 'Tomás Lagos', 'No come'],
+    ['Thor', 'Perro', 'Paula Herrera', 'Control dermatológico'], ['Mía', 'Gato', 'Felipe Araya', 'Vómitos'], ['Bruno', 'Perro', 'Daniela Fuentes', 'Limpieza dental'],
+    ['Lola', 'Perro', 'Andrés Castro', 'Antiparasitario'], ['Oreo', 'Gato', 'Sofía Reyes', 'Control anual'], ['Rex', 'Perro', 'Martín Silva', 'Herida en pata']];
+  const out = []; let k = 0;
+  for (let d = -12; d <= 24; d++) {
+    if (d === 0 || d === 1) continue;
+    const dia = new Date(hoy); dia.setDate(dia.getDate() + d); const sem = dia.getDay();
+    if (sem === 0 || (d * 7 + 3) % 5 === 0) continue;
+    const turnos = sem === 6 ? [['Eric Savard', 10, 0]] : [['Eric Savard', 10 + (d & 1), 30 * (d % 2 === 0)], ['Arlette Borie', 15 + (Math.abs(d) % 3), 0]];
+    if (sem !== 6 && d % 3 === 0) turnos.push(['Eric Savard', 12, 0]);
+    for (const [vet, h, m] of turnos) {
+      const [mascota, especie, tutor, motivo] = M[k++ % M.length];
+      out.push({ id: uuid(), inicio: a(d, h, m), duracion_min: 30, veterinario: vet, tutor_nombre: tutor, telefono: '9 5555 ' + String(1000 + k * 37).slice(-4),
+        correo: '', mascota, especie, motivo, estado: d < 0 ? (k % 7 === 0 ? 'no_asistio' : 'atendida') : (k % 4 === 0 ? 'confirmada' : 'agendada'), origen: k % 3 === 0 ? 'web' : 'app' });
+    }
+  }
+  return out;
 }
 
 export function demo() {

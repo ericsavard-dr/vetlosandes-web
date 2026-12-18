@@ -333,40 +333,100 @@ function bloques(vet, dia) {
   return out;
 }
 
+// Colores fijos por profesional (según su orden en el equipo).
+const COLORES_VET = ['#1f63a8', '#d9622b', '#2e8b57', '#8e44ad', '#0e8a8a', '#b03a5b', '#7a6a12'];
+const colorVet = v => { const i = veterinarios().indexOf(v); return COLORES_VET[(i < 0 ? 6 : i) % COLORES_VET.length]; };
+const lunes = d => sumarDias(d, -((d.getDay() + 6) % 7));
+const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+// Preferencia de vista y profesional, recordada en el equipo.
+const prefAgenda = () => { try { return JSON.parse(localStorage.getItem('agenda-vista') || '{}'); } catch { return {}; } };
+
 async function vistaAgenda(el, r) {
+  const pref = prefAgenda();
   const dia = r.params.get('d') ? deISO(r.params.get('d')) : new Date(new Date().setHours(0, 0, 0, 0));
-  const citas = await db.citas(dia, sumarDias(dia, 1));
-  const vets = veterinarios();
-  citas.forEach(c => !vets.includes(c.veterinario) && vets.push(c.veterinario));
-  const irA = d => `#/agenda?d=${fechaISO(d)}`;
+  const modo = ['dia', 'semana', 'mes'].includes(r.params.get('v')) ? r.params.get('v') : (pref.v || 'dia');
+  const todos = veterinarios();
+  let quien = r.params.has('p') ? r.params.get('p') : (pref.p ?? '');
+  if (quien && !todos.includes(quien)) quien = '';
+  try { localStorage.setItem('agenda-vista', JSON.stringify({ v: modo, p: quien })); } catch { }
+  const irA = (d, v = modo, p = quien) => `#/agenda?d=${fechaISO(d)}&v=${v}&p=${encodeURIComponent(p)}`;
+
+  // Rango a cargar según la vista.
+  let desde, hasta, paso;
+  if (modo === 'dia') { desde = dia; hasta = sumarDias(dia, 1); paso = n => sumarDias(dia, n); }
+  else if (modo === 'semana') { desde = lunes(dia); hasta = sumarDias(desde, 7); paso = n => sumarDias(dia, 7 * n); }
+  else { const p1 = new Date(dia.getFullYear(), dia.getMonth(), 1); desde = lunes(p1); hasta = sumarDias(desde, 42); paso = n => new Date(dia.getFullYear(), dia.getMonth() + n, 1); }
+  let citas = await db.citas(desde, hasta);
+  const vets = quien ? [quien] : [...todos];
+  if (!quien) citas.forEach(c => !vets.includes(c.veterinario) && vets.push(c.veterinario));
+  if (quien) citas = citas.filter(c => c.veterinario === quien);
   const ahora = new Date();
-  el.innerHTML = `<div class="cabecera"><h1>Agenda</h1>
-      <div class="dia"><a class="btn sec chico" href="${irA(sumarDias(dia, -1))}" aria-label="Día anterior">‹</a>
-      <a class="btn sec chico" href="${irA(new Date())}">Hoy</a>
-      <input type="date" id="fecha" value="${fechaISO(dia)}">
-      <a class="btn sec chico" href="${irA(sumarDias(dia, 1))}" aria-label="Día siguiente">›</a>
-      <button class="btn" id="nueva">+ Nueva cita</button></div></div>
-    <p class="sutil" style="margin-top:-6px">${esc(mayus(fechaLarga(dia)))}</p>
-    <div class="columnas">${vets.map(v => {
-      const suyas = citas.filter(c => c.veterinario === v);
-      const ocupadas = new Set(suyas.filter(c => c.estado !== 'cancelada').map(c => horaDe(new Date(c.inicio))));
-      const libres = bloques(v, dia).filter(h => !ocupadas.has(h) && new Date(`${fechaISO(dia)}T${h}`) > ahora);
-      const filas = [...suyas.map(c => ({ h: horaDe(new Date(c.inicio)), c })), ...libres.map(h => ({ h }))].sort((a, b) => a.h.localeCompare(b.h));
-      return `<section><h2>${esc(v)}</h2><div class="lista">${filas.length ? filas.map(({ h, c }) => c ? `
+  const libresDe = (v, d, suyas) => {
+    const ocupadas = new Set(suyas.filter(c => c.estado !== 'cancelada').map(c => horaDe(new Date(c.inicio))));
+    return bloques(v, d).filter(h => !ocupadas.has(h) && new Date(`${fechaISO(d)}T${h}`) > ahora);
+  };
+  const delDia = d => citas.filter(c => fechaISO(new Date(c.inicio)) === fechaISO(d)).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const libresDia = d => vets.reduce((n, v) => n + libresDe(v, d, delDia(d).filter(c => c.veterinario === v)).length, 0);
+
+  const titulo = modo === 'dia' ? mayus(fechaLarga(dia))
+    : modo === 'semana' ? `Semana del ${desde.getDate()} de ${desde.toLocaleDateString('es-CL', { month: 'long' })} al ${sumarDias(desde, 6).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}`
+    : mayus(dia.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }));
+  const pastilla = c => `<button class="cal-cita ${c.estado}" data-cita="${c.id}" style="--c:${colorVet(c.veterinario)}" title="${esc(c.veterinario)}">
+      <b>${horaDe(new Date(c.inicio))}</b> ${esc(c.mascota || 'Sin mascota')}${modo === 'semana' ? `<span>${esc(quien ? (c.motivo || c.tutor_nombre || '') : c.veterinario)}</span>` : ''}</button>`;
+
+  let cuerpo;
+  if (modo === 'dia') {
+    cuerpo = `<div class="columnas">${vets.map(v => {
+      const suyas = delDia(dia).filter(c => c.veterinario === v);
+      const filas = [...suyas.map(c => ({ h: horaDe(new Date(c.inicio)), c })), ...libresDe(v, dia, suyas).map(h => ({ h }))].sort((a, b) => a.h.localeCompare(b.h));
+      return `<section><h2><span class="punto" style="background:${colorVet(v)}"></span>${esc(v)}</h2><div class="lista">${filas.length ? filas.map(({ h, c }) => c ? `
         <button class="item" data-cita="${c.id}" style="text-align:left;cursor:pointer">
           <span class="hora">${h}</span>
           <span class="crece"><b>${esc(c.mascota || 'Sin mascota')}${c.especie ? ` <span class="sutil">· ${esc(c.especie)}</span>` : ''}</b>
             <span class="sutil">${esc(c.tutor_nombre || '')}${c.motivo ? ' · ' + esc(c.motivo) : ''}</span></span>
           <span class="fila" style="flex-direction:column;align-items:flex-end">
             <span class="chip ${c.estado}">${ESTADOS[c.estado]}</span>${c.origen === 'web' ? '<span class="chip web">Web</span>' : ''}</span>
-        </button>` : `<button class="item libre" data-libre="${v}|${h}"><span class="hora">${h}</span><span class="crece">Libre · agendar</span></button>`).join('')
+        </button>` : `<button class="item libre" data-libre="${esc(v)}|${fechaISO(dia)}|${h}"><span class="hora">${h}</span><span class="crece">Libre · agendar</span></button>`).join('')
         : '<p class="vacio">No atiende este día</p>'}</div></section>`;
     }).join('') || `<p class="vacio">Aún no hay profesionales con agenda. ${yo.rol === 'admin' ? 'Ve a <a href="#/equipo">Equipo</a> y asigna a cada uno su nombre en la agenda y su horario.' : ''}</p>`}</div>`;
+  } else if (modo === 'semana') {
+    cuerpo = `<div class="semana">${[0, 1, 2, 3, 4, 5, 6].map(i => {
+      const d = sumarDias(desde, i), lista = delDia(d), libres = libresDia(d), esHoy = fechaISO(d) === fechaISO(ahora);
+      return `<section class="${esHoy ? 'hoy' : ''}"><a class="cal-dia" href="${irA(d, 'dia')}"><span>${DIAS_CORTOS[i]}</span><b>${d.getDate()}</b></a>
+        <div class="cal-lista">${lista.map(pastilla).join('') || '<span class="sutil cal-nada">Sin citas</span>'}</div>
+        ${libres ? `<a class="cal-libres" href="${irA(d, 'dia')}">${libres} libre${libres > 1 ? 's' : ''}</a>` : ''}</section>`;
+    }).join('')}</div>`;
+  } else {
+    const mes = dia.getMonth();
+    cuerpo = `<div class="mes"><div class="mes-cab">${DIAS_CORTOS.map(t => `<span>${t}</span>`).join('')}</div><div class="mes-grilla">${Array.from({ length: 42 }, (_, i) => {
+      const d = sumarDias(desde, i), lista = delDia(d).filter(c => c.estado !== 'cancelada'), fuera = d.getMonth() !== mes, esHoy = fechaISO(d) === fechaISO(ahora);
+      const libres = fuera || d < new Date(ahora.toDateString()) ? 0 : libresDia(d);
+      return `<a class="mes-dia${fuera ? ' fuera' : ''}${esHoy ? ' hoy' : ''}" href="${irA(d, 'dia')}"><b>${d.getDate()}</b>
+        <span class="mes-citas">${lista.slice(0, 3).map(c => `<span class="mes-cita" style="--c:${colorVet(c.veterinario)}"><i>${horaDe(new Date(c.inicio))}</i> ${esc(c.mascota || '')}</span>`).join('')}
+        ${lista.length > 3 ? `<span class="sutil">+${lista.length - 3} más</span>` : ''}</span>
+        <span class="mes-puntos">${lista.slice(0, 6).map(c => `<i style="background:${colorVet(c.veterinario)}"></i>`).join('')}${lista.length ? `<em>${lista.length}</em>` : ''}</span>
+        ${libres ? `<span class="mes-libres">${libres} libre${libres > 1 ? 's' : ''}</span>` : ''}</a>`;
+    }).join('')}</div></div>`;
+  }
+
+  const total = citas.filter(c => c.estado !== 'cancelada' && (modo !== 'mes' || new Date(c.inicio).getMonth() === dia.getMonth())).length;
+  el.innerHTML = `<div class="cabecera"><h1>Agenda</h1>
+      <div class="dia"><a class="btn sec chico" href="${irA(paso(-1))}" aria-label="Anterior">‹</a>
+      <a class="btn sec chico" href="${irA(new Date())}">Hoy</a>
+      <input type="date" id="fecha" value="${fechaISO(dia)}">
+      <a class="btn sec chico" href="${irA(paso(1))}" aria-label="Siguiente">›</a>
+      <button class="btn" id="nueva">+ Nueva cita</button></div></div>
+    <div class="agenda-barra">
+      <div class="segmento" role="group" aria-label="Vista">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([v, t]) => `<a href="${irA(dia, v)}" class="${v === modo ? 'activo' : ''}">${t}</a>`).join('')}</div>
+      <div class="segmento vets" role="group" aria-label="Profesional"><a href="${irA(dia, modo, '')}" class="${quien ? '' : 'activo'}">Todos</a>${todos.map(v => `<a href="${irA(dia, modo, v)}" class="${v === quien ? 'activo' : ''}"><span class="punto" style="background:${colorVet(v)}"></span>${esc(v)}</a>`).join('')}</div>
+    </div>
+    <p class="sutil" style="margin:4px 0 12px">${esc(titulo)}${modo !== 'dia' ? ` · ${total} cita${total === 1 ? '' : 's'}${quien ? ' de ' + esc(quien) : ''}` : ''}</p>
+    ${cuerpo}`;
   el.querySelector('#fecha').onchange = e => e.target.value && (location.hash = irA(deISO(e.target.value)));
-  el.querySelector('#nueva').onclick = () => dialogoCita({ inicio: `${fechaISO(dia)}T09:00`, veterinario: yo.agenda_nombre || vets[0] });
-  el.querySelectorAll('[data-cita]').forEach(b => b.onclick = () => dialogoCita(citas.find(c => c.id === b.dataset.cita)));
+  el.querySelector('#nueva').onclick = () => dialogoCita({ inicio: `${fechaISO(dia)}T09:00`, veterinario: quien || yo.agenda_nombre || vets[0] });
+  el.querySelectorAll('[data-cita]').forEach(b => b.onclick = e => { e.preventDefault(); dialogoCita(citas.find(c => c.id === b.dataset.cita)); });
   el.querySelectorAll('[data-libre]').forEach(b => b.onclick = () => {
-    const [v, h] = b.dataset.libre.split('|'); dialogoCita({ inicio: `${fechaISO(dia)}T${h}`, veterinario: v });
+    const [v, f, h] = b.dataset.libre.split('|'); dialogoCita({ inicio: `${f}T${h}`, veterinario: v });
   });
 }
 
