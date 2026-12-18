@@ -8,6 +8,7 @@
   --radio:12px; --nav:72px;
 }
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 html,body{margin:0;height:100%}
 body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--fondo)}
 button,input,select,textarea{font:inherit}
@@ -284,3 +285,10 @@ ul.seguro{padding-left:20px}ul.seguro li{margin:5px 0}
   .v-tabla td::before{content:attr(data-l);display:block;font-size:11px;color:var(--gris);font-weight:600}
   .v-tabla td:first-child::before{display:none}
 }
+
+/* Días cerrados */
+.aviso-cierre{display:flex;gap:10px;align-items:center;background:repeating-linear-gradient(135deg,#faf6f0 0 10px,#f4eee6 10px 20px);border:1px solid var(--borde);border-radius:var(--radio);padding:10px 12px;margin-bottom:10px}
+.cerrado-tag{display:block;font-size:11px;font-weight:600;color:#8a5a12;background:#fbf0dc;border-radius:6px;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.semana section.cerrado,.mes-dia.cerrado{background:repeating-linear-gradient(135deg,#fff 0 10px,#faf6f0 10px 20px)}
+.semana section .cerrado-tag{align-self:flex-start}
+@media (max-width:700px){.mes-dia .cerrado-tag{font-size:9px;padding:0 3px}}

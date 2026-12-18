@@ -377,6 +377,19 @@ function bloques(vet, dia) {
   return out;
 }
 
+// Días cerrados: un cierre aplica si es de toda la clínica o del profesional, y cubre la fecha.
+const MOTIVOS_CIERRE = ['Feriado', 'Vacaciones', 'Capacitación', 'Congreso', 'Licencia médica', 'Mantención', 'Otro'];
+const cierresDe = (bloqueos, vet, dia) => { const f = fechaISO(dia); return bloqueos.filter(b => (!b.veterinario || b.veterinario === vet) && b.desde <= f && b.hasta >= f); };
+const horaCerrada = (bloqueos, vet, dia, h, dur = minutosCita()) => cierresDe(bloqueos, vet, dia).find(b => {
+  if (!b.hora_inicio) return true;
+  const [ha, ma] = h.split(':').map(Number), ini = ha * 60 + ma, fin = ini + dur;
+  const a = b.hora_inicio.slice(0, 5).split(':').map(Number), z = b.hora_fin.slice(0, 5).split(':').map(Number);
+  return ini < z[0] * 60 + z[1] && fin > a[0] * 60 + a[1];
+});
+const diaCerrado = (bloqueos, vet, dia) => cierresDe(bloqueos, vet, dia).find(b => !b.hora_inicio);
+const textoCierre = b => `${b.hora_inicio ? `Cerrado de ${b.hora_inicio.slice(0, 5)} a ${b.hora_fin.slice(0, 5)}` : 'Cerrado todo el día'}${b.motivo ? ' · ' + b.motivo : ''}`;
+const rangoCierre = b => b.desde === b.hasta ? mayus(fechaLarga(deISO(b.desde))) : `Del ${fechaCorta(b.desde)} al ${fechaCorta(b.hasta)}`;
+
 // Colores fijos por profesional (según su orden en el equipo).
 const COLORES_VET = ['#3fb8b2', '#a08ae6', '#ec9ab2', '#7fb6e6', '#7cc08d', '#dcb05c', '#b39a87'];
 const colorVet = v => { const i = veterinarios().indexOf(v); return COLORES_VET[(i < 0 ? 6 : i) % COLORES_VET.length]; };
@@ -401,14 +414,20 @@ async function vistaAgenda(el, r) {
   else if (modo === 'semana') { desde = lunes(dia); hasta = sumarDias(desde, 7); paso = n => sumarDias(dia, 7 * n); }
   else { const p1 = new Date(dia.getFullYear(), dia.getMonth(), 1); desde = lunes(p1); hasta = sumarDias(desde, 42); paso = n => new Date(dia.getFullYear(), dia.getMonth() + n, 1); }
   let citas = await db.citas(desde, hasta);
+  const bloqueos = await db.bloqueos();
+  const esAdmin = yo.rol === 'admin';
   const vets = quien ? [quien] : [...todos];
   if (!quien) citas.forEach(c => !vets.includes(c.veterinario) && vets.push(c.veterinario));
   if (quien) citas = citas.filter(c => c.veterinario === quien);
   const ahora = new Date();
   const libresDe = (v, d, suyas) => {
     const ocupadas = new Set(suyas.filter(c => c.estado !== 'cancelada').map(c => horaDe(new Date(c.inicio))));
-    return bloques(v, d).filter(h => !ocupadas.has(h) && new Date(`${fechaISO(d)}T${h}`) > ahora);
+    return bloques(v, d).filter(h => !ocupadas.has(h) && new Date(`${fechaISO(d)}T${h}`) > ahora && !horaCerrada(bloqueos, v, d, h));
   };
+  // Cierre que afecta a lo que se está mirando (toda la clínica o el profesional filtrado).
+  const cierreVista = d => quien ? cierresDe(bloqueos, quien, d) : bloqueos.filter(b => !b.veterinario && b.desde <= fechaISO(d) && b.hasta >= fechaISO(d));
+  const etiquetaCierre = d => { const c = cierreVista(d); return c.length ? c.map(b => `<span class="cerrado-tag" title="${esc(textoCierre(b))}">${b.hora_inicio ? b.hora_inicio.slice(0, 5) + '–' + b.hora_fin.slice(0, 5) : 'Cerrado'}${b.motivo ? ' · ' + esc(b.motivo) : ''}</span>`).join('') : ''; };
+  const avisoCierre = (b, conBoton = esAdmin) => `<div class="aviso-cierre"><span class="crece"><b>${esc(textoCierre(b))}</b>${b.veterinario ? ` <span class="sutil">· ${esc(b.veterinario)}</span>` : ' <span class="sutil">· toda la clínica</span>'}${b.desde !== b.hasta ? `<br><span class="sutil">${esc(rangoCierre(b))}</span>` : ''}</span>${conBoton ? `<button class="btn chico sec" data-reabrir="${b.id}">Reabrir</button>` : ''}</div>`;
   const delDia = d => citas.filter(c => fechaISO(new Date(c.inicio)) === fechaISO(d)).sort((a, b) => a.inicio.localeCompare(b.inicio));
   const libresDia = d => vets.reduce((n, v) => n + libresDe(v, d, delDia(d).filter(c => c.veterinario === v)).length, 0);
 
@@ -420,10 +439,12 @@ async function vistaAgenda(el, r) {
 
   let cuerpo;
   if (modo === 'dia') {
-    cuerpo = `<div class="columnas">${vets.map(v => {
+    const generales = bloqueos.filter(b => !b.veterinario && b.desde <= fechaISO(dia) && b.hasta >= fechaISO(dia));
+    cuerpo = `${generales.map(b => avisoCierre(b)).join('')}<div class="columnas">${vets.map(v => {
       const suyas = delDia(dia).filter(c => c.veterinario === v);
       const filas = [...suyas.map(c => ({ h: horaDe(new Date(c.inicio)), c })), ...libresDe(v, dia, suyas).map(h => ({ h }))].sort((a, b) => a.h.localeCompare(b.h));
-      return `<section><h2><span class="punto" style="background:${colorVet(v)}"></span>${esc(v)}</h2><div class="lista">${filas.length ? filas.map(({ h, c }) => c ? `
+      const susCierres = cierresDe(bloqueos, v, dia).filter(b => b.veterinario);
+      return `<section><h2><span class="punto" style="background:${colorVet(v)}"></span>${esc(v)}</h2>${susCierres.map(b => avisoCierre(b)).join('')}<div class="lista">${filas.length ? filas.map(({ h, c }) => c ? `
         <button class="item" data-cita="${c.id}" style="text-align:left;cursor:pointer">
           <span class="hora">${h}</span>
           <span class="crece"><b>${esc(c.mascota || 'Sin mascota')}${c.especie ? ` <span class="sutil">· ${esc(c.especie)}</span>` : ''}</b>
@@ -431,12 +452,13 @@ async function vistaAgenda(el, r) {
           <span class="fila" style="flex-direction:column;align-items:flex-end">
             <span class="chip ${c.estado}">${ESTADOS[c.estado]}</span>${c.origen === 'web' ? '<span class="chip web">Web</span>' : ''}</span>
         </button>` : `<button class="item libre" data-libre="${esc(v)}|${fechaISO(dia)}|${h}"><span class="hora">${h}</span><span class="crece">Libre · agendar</span></button>`).join('')
-        : '<p class="vacio">No atiende este día</p>'}</div></section>`;
+        : `<p class="vacio">${diaCerrado(bloqueos, v, dia) ? 'Agenda cerrada este día' : 'No atiende este día'}</p>`}</div></section>`;
     }).join('') || `<p class="vacio">Aún no hay profesionales con agenda. ${yo.rol === 'admin' ? 'Ve a <a href="#/equipo">Equipo</a> y asigna a cada uno su nombre en la agenda y su horario.' : ''}</p>`}</div>`;
   } else if (modo === 'semana') {
     cuerpo = `<div class="semana">${[0, 1, 2, 3, 4, 5, 6].map(i => {
       const d = sumarDias(desde, i), lista = delDia(d), libres = libresDia(d), esHoy = fechaISO(d) === fechaISO(ahora);
-      return `<section class="${esHoy ? 'hoy' : ''}"><a class="cal-dia" href="${irA(d, 'dia')}"><span>${DIAS_CORTOS[i]}</span><b>${d.getDate()}</b></a>
+      const cerr = cierreVista(d);
+      return `<section class="${esHoy ? 'hoy' : ''}${cerr.some(b => !b.hora_inicio) ? ' cerrado' : ''}"><a class="cal-dia" href="${irA(d, 'dia')}"><span>${DIAS_CORTOS[i]}</span><b>${d.getDate()}</b></a>${etiquetaCierre(d)}
         <div class="cal-lista">${lista.map(pastilla).join('') || '<span class="sutil cal-nada">Sin citas</span>'}</div>
         ${libres ? `<a class="cal-libres" href="${irA(d, 'dia')}">${libres} libre${libres > 1 ? 's' : ''}</a>` : ''}</section>`;
     }).join('')}</div>`;
@@ -445,7 +467,8 @@ async function vistaAgenda(el, r) {
     cuerpo = `<div class="mes"><div class="mes-cab">${DIAS_CORTOS.map(t => `<span>${t}</span>`).join('')}</div><div class="mes-grilla">${Array.from({ length: 42 }, (_, i) => {
       const d = sumarDias(desde, i), lista = delDia(d).filter(c => c.estado !== 'cancelada'), fuera = d.getMonth() !== mes, esHoy = fechaISO(d) === fechaISO(ahora);
       const libres = fuera || d < new Date(ahora.toDateString()) ? 0 : libresDia(d);
-      return `<a class="mes-dia${fuera ? ' fuera' : ''}${esHoy ? ' hoy' : ''}" href="${irA(d, 'dia')}"><b>${d.getDate()}</b>
+      const cerr = cierreVista(d);
+      return `<a class="mes-dia${fuera ? ' fuera' : ''}${esHoy ? ' hoy' : ''}${cerr.some(b => !b.hora_inicio) ? ' cerrado' : ''}" href="${irA(d, 'dia')}"><b>${d.getDate()}</b>${etiquetaCierre(d)}
         <span class="mes-citas">${lista.slice(0, 3).map(c => `<span class="mes-cita" style="--c:${colorVet(c.veterinario)}"><i>${horaDe(new Date(c.inicio))}</i> ${esc(c.mascota || '')}</span>`).join('')}
         ${lista.length > 3 ? `<span class="sutil">+${lista.length - 3} más</span>` : ''}</span>
         <span class="mes-puntos">${lista.slice(0, 6).map(c => `<i style="background:${colorVet(c.veterinario)}"></i>`).join('')}${lista.length ? `<em>${lista.length}</em>` : ''}</span>
@@ -459,7 +482,7 @@ async function vistaAgenda(el, r) {
       <a class="btn sec chico" href="${irA(new Date())}">Hoy</a>
       <input type="date" id="fecha" value="${fechaISO(dia)}">
       <a class="btn sec chico" href="${irA(paso(1))}" aria-label="Siguiente">›</a>
-      <button class="btn" id="nueva">+ Nueva cita</button></div></div>
+      ${esAdmin ? '<button class="btn sec" id="cerrar-agenda">Cerrar agenda</button>' : ''}<button class="btn" id="nueva">+ Nueva cita</button></div></div>
     <div class="agenda-barra">
       <div class="segmento" role="group" aria-label="Vista">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([v, t]) => `<a href="${irA(dia, v)}" class="${v === modo ? 'activo' : ''}">${t}</a>`).join('')}</div>
       <div class="segmento vets" role="group" aria-label="Profesional"><a href="${irA(dia, modo, '')}" class="${quien ? '' : 'activo'}">Todos</a>${todos.map(v => `<a href="${irA(dia, modo, v)}" class="${v === quien ? 'activo' : ''}"><span class="punto" style="background:${colorVet(v)}"></span>${esc(v)}</a>`).join('')}</div>
@@ -469,8 +492,69 @@ async function vistaAgenda(el, r) {
   el.querySelector('#fecha').onchange = e => e.target.value && (location.hash = irA(deISO(e.target.value)));
   el.querySelector('#nueva').onclick = () => dialogoCita({ inicio: `${fechaISO(dia)}T09:00`, veterinario: quien || yo.agenda_nombre || vets[0] });
   el.querySelectorAll('[data-cita]').forEach(b => b.onclick = e => { e.preventDefault(); dialogoCita(citas.find(c => c.id === b.dataset.cita)); });
+  el.querySelector('#cerrar-agenda')?.addEventListener('click', () => dialogoCierre({ desde: fechaISO(dia), hasta: fechaISO(dia), veterinario: quien || null }, bloqueos));
+  el.querySelectorAll('[data-reabrir]').forEach(b => b.onclick = async () => {
+    const x = bloqueos.find(y => y.id === b.dataset.reabrir);
+    if (!confirm(`¿Reabrir la agenda? Se quita el cierre "${textoCierre(x)}" (${rangoCierre(x)}).`)) return;
+    await intentar(() => db.borrar('bloqueos', x.id), 'Agenda reabierta'); mostrar();
+  });
   el.querySelectorAll('[data-libre]').forEach(b => b.onclick = () => {
     const [v, f, h] = b.dataset.libre.split('|'); dialogoCita({ inicio: `${f}T${h}`, veterinario: v });
+  });
+}
+
+// Cerrar la agenda: un día o varios, toda la clínica o un profesional, completo o algunas horas.
+function dialogoCierre(b = {}, bloqueos = []) {
+  const vets = veterinarios();
+  const hoy = fechaISO(new Date());
+  const proximos = bloqueos.filter(x => x.hasta >= hoy);
+  dialogo(`<h2>Cerrar agenda</h2>
+    <p class="sutil">En el tramo cerrado no se ofrecen horas libres en la app ni en la reserva de la página web.</p>
+    <form class="grid" id="f-cierre">
+      <label>Para<select name="veterinario"><option value="">Toda la clínica</option>${vets.map(v => `<option${v === b.veterinario ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label>Motivo<select name="motivo">${MOTIVOS_CIERRE.map(m => `<option>${m}</option>`).join('')}</select></label>
+      <label>Desde<input type="date" name="desde" value="${esc(b.desde || hoy)}" required></label>
+      <label>Hasta<input type="date" name="hasta" value="${esc(b.hasta || b.desde || hoy)}" required></label>
+      <label class="check ancho"><input type="checkbox" name="todo" checked> Todo el día</label>
+      <label class="horas-cierre" hidden>Desde la hora<input type="time" name="hora_inicio" value="13:00" step="900"></label>
+      <label class="horas-cierre" hidden>Hasta la hora<input type="time" name="hora_fin" value="15:00" step="900"></label>
+      <label class="ancho otro-motivo" hidden>Detalle<input name="detalle" maxlength="80" placeholder="Ej.: fumigación del local"></label>
+      <div class="ancho" id="afectadas"></div>
+      <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Cerrar agenda</button></div>
+    </form>
+    ${proximos.length ? `<h3>Próximos cierres</h3><div class="lista">${proximos.map(x => `<div class="item"><span class="crece"><b>${esc(rangoCierre(x))}</b><span class="sutil">${esc(textoCierre(x))} · ${esc(x.veterinario || 'toda la clínica')}</span></span><button type="button" class="btn chico sec" data-quitar="${x.id}">Reabrir</button></div>`).join('')}</div>` : ''}`, d => {
+    const f = d.querySelector('#f-cierre');
+    let afectadas = [];
+    const leer = () => { const v = datosForm(f); return { veterinario: v.veterinario || null, desde: v.desde, hasta: v.hasta < v.desde ? v.desde : v.hasta,
+      hora_inicio: f.todo.checked ? null : v.hora_inicio, hora_fin: f.todo.checked ? null : v.hora_fin,
+      motivo: v.motivo === 'Otro' ? (v.detalle || 'Otro') : v.motivo }; };
+    const revisar = async () => {
+      f.querySelectorAll('.horas-cierre').forEach(x => x.hidden = f.todo.checked);
+      f.querySelector('.otro-motivo').hidden = f.motivo.value !== 'Otro';
+      const x = leer(); if (!x.desde) return;
+      const lista = await db.citas(deISO(x.desde), sumarDias(deISO(x.hasta || x.desde), 1));
+      afectadas = lista.filter(c => c.estado !== 'cancelada' && (!x.veterinario || c.veterinario === x.veterinario) &&
+        horaCerrada([{ ...x, id: 'nuevo' }], c.veterinario, new Date(c.inicio), horaDe(new Date(c.inicio)), c.duracion_min));
+      const box = d.querySelector('#afectadas');
+      box.innerHTML = afectadas.length ? `<div class="aviso-cierre"><span class="crece"><b>${afectadas.length} cita${afectadas.length > 1 ? 's' : ''} en ese tramo</b>
+        <span class="sutil">Avísales para cambiar la hora:</span></span></div>
+        <div class="lista">${afectadas.map(c => { const wa = enlaceWA(c.telefono, `Hola ${c.tutor_nombre || ''}, te escribimos de ${clinica?.nombre || 'la clínica'}. El ${fechaLarga(new Date(c.inicio))} a las ${horaDe(new Date(c.inicio))} la agenda estará cerrada${x.motivo ? ' (' + x.motivo.toLowerCase() + ')' : ''}. ¿Te acomoda otra hora para ${c.mascota || 'tu mascota'}?`);
+          return `<div class="item"><span class="hora">${horaDe(new Date(c.inicio))}</span><span class="crece"><b>${esc(c.mascota || 'Sin mascota')}</b><span class="sutil">${esc(fechaCorta(c.inicio))} · ${esc(c.veterinario)} · ${esc(c.tutor_nombre || '')}</span></span>${wa ? `<a class="btn chico wa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>`; }).join('')}</div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" name="cancelar"> Marcar estas citas como canceladas</label>` : '<p class="sutil">No hay citas agendadas en ese tramo.</p>';
+    };
+    f.addEventListener('change', e => { if (e.target.name !== 'cancelar') revisar(); });
+    revisar();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const x = leer();
+      if (x.hora_inicio && x.hora_fin <= x.hora_inicio) return avisar('La hora final debe ser después de la inicial', true);
+      await intentar(() => db.guardarBloqueo(x), 'Agenda cerrada');
+      if (f.cancelar?.checked) for (const c of afectadas) await db.guardarCita({ id: c.id, estado: 'cancelada' });
+      d.close(); mostrar();
+    };
+    d.querySelectorAll('[data-quitar]').forEach(btn => btn.onclick = async () => {
+      await intentar(() => db.borrar('bloqueos', btn.dataset.quitar), 'Agenda reabierta'); d.close(); mostrar();
+    });
   });
 }
 
@@ -555,6 +639,8 @@ function dialogoCita(c = {}, alGuardar = mostrar) {
         const choque = delDia.find(x => x.id !== c.id && x.veterinario === fila.veterinario && x.estado !== 'cancelada' &&
           new Date(x.inicio).getTime() < fin && new Date(x.inicio).getTime() + x.duracion_min * 60000 > inicio.getTime());
         if (choque && !confirm(`${fila.veterinario} ya tiene una cita a las ${horaDe(new Date(choque.inicio))} (${choque.mascota || ''}). ¿Guardar igual?`)) return;
+        const cerrado = horaCerrada(await db.bloqueos(), fila.veterinario, deISO(v.dia), v.hora, fila.duracion_min);
+        if (cerrado && !confirm(`Ese horario está cerrado (${textoCierre(cerrado)}). ¿Agendar igual?`)) return;
       }
       await intentar(() => db.guardarCita(fila), 'Cita guardada');
       d.close(); alGuardar();

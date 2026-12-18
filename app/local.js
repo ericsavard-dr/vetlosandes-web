@@ -2,7 +2,8 @@
 // Lo que se cambia sin señal queda en una cola y se sube al volver la conexión; luego se bajan los cambios del resto del equipo.
 // Si dos personas cambian lo mismo sin conexión, queda el último cambio que llega.
 
-const TABLAS = ['clinicas', 'perfiles', 'invitaciones', 'tutores', 'pacientes', 'consultas', 'vacunas', 'citas', 'documentos'];
+const TABLAS = ['clinicas', 'perfiles', 'invitaciones', 'tutores', 'pacientes', 'consultas', 'vacunas', 'citas', 'documentos', 'bloqueos'];
+const OPCIONALES = new Set(['bloqueos']);              // tablas agregadas después: si faltan en la base, se omiten
 const SOLO_ACTUALIZAR = new Set(['clinicas', 'perfiles']);   // filas que solo se editan, nunca se crean desde la app
 const uuid = () => crypto.randomUUID();
 const copia = x => (x == null ? x : JSON.parse(JSON.stringify(x)));
@@ -12,12 +13,12 @@ const esErrorDeRed = e => !navigator.onLine || /fetch|network|Failed|Load failed
 
 function abrir(nombre) {
   return new Promise((ok, mal) => {
-    const r = indexedDB.open(nombre, 1);
+    const r = indexedDB.open(nombre, 2);
     r.onupgradeneeded = () => {
       const d = r.result;
-      TABLAS.forEach(t => d.createObjectStore(t, { keyPath: 'id' }));
-      d.createObjectStore('meta');
-      d.createObjectStore('cola', { keyPath: 'n', autoIncrement: true });
+      TABLAS.forEach(t => { if (!d.objectStoreNames.contains(t)) d.createObjectStore(t, { keyPath: 'id' }); });
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+      if (!d.objectStoreNames.contains('cola')) d.createObjectStore('cola', { keyPath: 'n', autoIncrement: true });
     };
     r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
   });
@@ -99,7 +100,10 @@ export async function crearLocal(sb, usuarioId, { generarPDFBase64 } = {}) {
       for (;;) {
         let q = sb.from(t).select('*').order('actualizado').limit(500);
         if (marcas[t]) q = q.gt('actualizado', marcas[t]);
-        const { data, error } = await q; if (error) throw error;
+        const { data, error } = await q;
+        // Una tabla nueva que la base aún no tiene (falta volver a correr esquema.sql) no detiene la sincronización del resto.
+        if (error && OPCIONALES.has(t) && /does not exist|not find|42P01|PGRST205|no table/i.test(`${error.code} ${error.message}`)) break;
+        if (error) throw error;
         if (!data.length) break;
         await poner(t, data.filter(f => !pendientes.has(t + ':' + f.id))); recibidos += data.length;
         marcas[t] = data[data.length - 1].actualizado;
@@ -154,6 +158,8 @@ export async function crearLocal(sb, usuarioId, { generarPDFBase64 } = {}) {
     },
     async citasDePaciente(pid) { return (await todos('citas')).filter(c => c.paciente_id === pid).sort((x, y) => new Date(y.inicio) - new Date(x.inicio)); },
     guardarCita: c => guardar('citas', c),
+    async bloqueos() { return (await todos('bloqueos')).sort((a, b) => a.desde.localeCompare(b.desde)); },
+    guardarBloqueo: b => guardar('bloqueos', b),
     async buscarPacientes(q) {
       q = limpiarBusqueda(q);
       const tutores = new Map((await todos('tutores')).map(t => [t.id, t]));

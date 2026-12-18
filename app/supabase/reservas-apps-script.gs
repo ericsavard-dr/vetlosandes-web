@@ -54,6 +54,10 @@ function ocupadas_(vet, f){
   const rangos = [];
   if (c) c.getEvents(fecha_(f,'00:00'), fecha_(f,'23:59')).forEach(e => rangos.push([e.getStartTime().getTime(), e.getEndTime().getTime()]));
   citasApp_(vet, f).forEach(x => { const a = new Date(x.inicio).getTime(); rangos.push([a, a + x.duracion_min*60000]); });
+  // Días u horas que la clínica cerró en la app (toda la clínica o este profesional).
+  cierresApp_(vet, f).forEach(b => rangos.push(b.hora_inicio
+    ? [fecha_(f, b.hora_inicio.slice(0,5)).getTime(), fecha_(f, b.hora_fin.slice(0,5)).getTime()]
+    : [fecha_(f,'00:00').getTime(), fecha_(f,'23:59').getTime() + 60000]));
   return bloques_(f, vet).filter(h => {
     const ini = fecha_(f,h).getTime(), fin = ini + MIN*60000;
     return rangos.some(([a, b]) => fin > a && b > ini);
@@ -71,6 +75,13 @@ function sb_(metodo, ruta, cuerpo){
   });
   if (r.getResponseCode() >= 300) throw new Error('Supabase ' + r.getResponseCode() + ': ' + r.getContentText());
   const t = r.getContentText(); return t ? JSON.parse(t) : null;
+}
+function cierresApp_(vet, f){
+  if (!sbActivo_()) return [];
+  try {
+    return (sb_('get', 'bloqueos?select=veterinario,hora_inicio,hora_fin&' + clinica_() + '&desde=lte.' + f + '&hasta=gte.' + f) || [])
+      .filter(b => !b.veterinario || b.veterinario === vet);
+  } catch (err) { Logger.log(err); return []; }
 }
 function citasApp_(vet, f){
   if (!sbActivo_()) return [];

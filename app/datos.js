@@ -137,8 +137,15 @@ function citasDeEjemplo(a, hoy) {
   return out;
 }
 
+// Un cierre de ejemplo: Navidad, toda la clínica.
+function bloqueosDeEjemplo() {
+  const y = new Date().getFullYear();
+  return [{ id: uuid(), veterinario: null, desde: `${y}-12-25`, hasta: `${y}-12-25`, hora_inicio: null, hora_fin: null, motivo: 'Navidad', creado: new Date().toISOString() }];
+}
+
 export function demo() {
   let bd = JSON.parse(localStorage.getItem(CLAVE) || 'null') || semilla();
+  bd.bloqueos ||= bloqueosDeEjemplo();
   const grabar = () => localStorage.setItem(CLAVE, JSON.stringify(bd));
   grabar();
   const copia = x => JSON.parse(JSON.stringify(x));
@@ -160,6 +167,8 @@ export function demo() {
     },
     async citasDePaciente(pid) { return copia(bd.citas.filter(c => c.paciente_id === pid).sort((a, b) => b.inicio.localeCompare(a.inicio))); },
     guardarCita: async c => guardar('citas', c),
+    async bloqueos() { return copia(bd.bloqueos).sort((a, b) => a.desde.localeCompare(b.desde)); },
+    guardarBloqueo: async b => guardar('bloqueos', b),
     async buscarPacientes(q) {
       q = limpiarBusqueda(q).toLowerCase();
       return copia(bd.pacientes.map(conTutor).filter(p => !q || contiene(p.nombre, q) ||

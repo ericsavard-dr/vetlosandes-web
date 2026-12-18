@@ -555,3 +555,37 @@ begin
 end $$;
 revoke all on function public.cambiar_plan(uuid, text, date) from public, anon;
 grant execute on function public.cambiar_plan(uuid, text, date) to authenticated;
+
+-- ================= Días cerrados en la agenda =================
+-- El administrador cierra un día (o un rango de días) para toda la clínica o para un profesional,
+-- completo o solo algunas horas. La app y la reserva web no ofrecen horas en ese tramo.
+create table if not exists public.bloqueos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  veterinario text,                 -- nombre en la agenda; vacío = toda la clínica
+  desde date not null,
+  hasta date not null,
+  hora_inicio time,                 -- vacías = día completo
+  hora_fin time,
+  motivo text,
+  creado_por uuid default auth.uid(),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now(),
+  check (hasta >= desde),
+  check ((hora_inicio is null and hora_fin is null) or (hora_inicio is not null and hora_fin is not null and hora_fin > hora_inicio))
+);
+create index if not exists bloqueos_clinica on public.bloqueos(clinica_id, desde, hasta);
+create index if not exists bloqueos_actualizado on public.bloqueos(actualizado);
+alter table public.bloqueos enable row level security;
+revoke all on public.bloqueos from anon;
+grant select, insert, update, delete on public.bloqueos to authenticated;
+drop policy if exists "equipo ve cierres" on public.bloqueos;
+drop policy if exists "admin cierra" on public.bloqueos;
+create policy "equipo ve cierres" on public.bloqueos for select using (clinica_id = public.mi_clinica());
+create policy "admin cierra" on public.bloqueos for all
+  using (clinica_id = public.mi_clinica() and public.es_admin())
+  with check (clinica_id = public.mi_clinica() and public.es_admin());
+drop trigger if exists marcar_actualizado on public.bloqueos;
+create trigger marcar_actualizado before insert or update on public.bloqueos for each row execute function public.marcar_actualizado();
+drop trigger if exists anotar_borrado on public.bloqueos;
+create trigger anotar_borrado after delete on public.bloqueos for each row execute function public.anotar_borrado();
