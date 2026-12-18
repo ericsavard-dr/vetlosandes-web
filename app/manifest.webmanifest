@@ -1,7 +1,7 @@
 {
-  "name": "VetLosAndes Clínica",
-  "short_name": "VetLosAndes",
-  "description": "Fichas clínicas, agenda y recordatorios de Veterinaria Los Andes",
+  "name": "App Veterinaria",
+  "short_name": "App Vet",
+  "description": "Fichas clínicas, agenda, recetas y recordatorios para clínicas veterinarias",
   "id": "./",
   "start_url": "./#/agenda",
   "scope": "./",

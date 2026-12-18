@@ -1,57 +1,68 @@
-# VetLosAndes Clínica (app instalable)
+# App Veterinaria (nombre comercial por definir)
 
-App de uso interno para el equipo de Veterinaria Los Andes: **fichas clínicas**, **agenda** (incluye las reservas de vetlosandes.cl) y **recordatorios 24 h antes**. Funciona en computador y teléfono, se instala como app y solo entran las cuentas de la clínica.
+Software para clínicas veterinarias: **fichas clínicas**, **agenda**, **recetas y órdenes firmadas en PDF**, y **recordatorios 24 h antes**. Funciona en computador y teléfono, se instala como app y **cada clínica tiene sus datos aislados**. Veterinaria Los Andes es la primera clínica (piloto).
 
-Carpeta independiente del sitio: no comparte código con la página web y se puede mover a su propio repositorio o dominio (por ejemplo `app.vetlosandes.cl`) cuando se quiera.
+Carpeta independiente del sitio: no comparte código con vetlosandes.cl y se puede mover a su propio repositorio y dominio.
 
 ## Qué hace
 
 | Módulo | Detalle |
 |---|---|
-| Agenda | Día a día por veterinario, con horas libres según el horario de atención. Las reservas web aparecen marcadas "Web". Avisa si dos citas chocan. |
-| Fichas clínicas | Tutor y mascotas, consultas (anamnesis, examen, peso, temperatura, diagnóstico, tratamiento, indicaciones, próximo control), vacunas y antiparasitarios con próxima dosis. |
-| Recordatorios | Correo automático al tutor 24 h antes de cada cita (con copia al veterinario) y el día antes de cada próxima dosis. Botón de WhatsApp con el mensaje listo. |
-| Equipo | Cuentas con rol (administrador, veterinario, recepción). Solo cuentas activas ven datos. Solo el administrador borra consultas. |
-| Modo prueba | Si la app aún no está conectada, se puede probar con datos de ejemplo guardados solo en ese equipo. |
+| Clínicas | Cualquier persona crea una cuenta y registra su clínica (queda como administrador). Datos, logo y duración de citas en **Clínica**. |
+| Equipo | El administrador invita por correo con un rol (administrador, veterinario, recepción). Cada profesional define su nombre en la agenda, horario, RUT, título y firma. |
+| Agenda | Día a día por profesional, con horas libres según su horario. Las reservas de la web aparecen marcadas "Web". Avisa si dos citas chocan. |
+| Fichas clínicas | Tutores, mascotas, consultas, vacunas y antiparasitarios con próxima dosis. |
+| Recetas y órdenes | Desde la ficha o desde una consulta. Al firmar se asigna folio correlativo, se estampa la firma del profesional, un QR y un código de verificación, y queda inalterable (solo se puede anular). PDF descargable y envío por correo al tutor y a otro destino (por ejemplo, un laboratorio). |
+| Verificación | `verificar.html`: farmacias o laboratorios escanean el QR y confirman que el documento existe, quién lo firmó, si está vigente y que su contenido no fue alterado (huella SHA-256). |
+| Recordatorios | Correo automático al tutor 24 h antes de cada cita (copia al profesional) y el día antes de cada próxima dosis. Botón de WhatsApp con mensaje listo. |
+| Modo prueba | Sin conexión configurada, la app se prueba con datos de ejemplo guardados solo en ese equipo. |
 
-## Puesta en marcha (una vez, ~20 minutos)
+**Firma electrónica:** es *firma electrónica simple* según la Ley 19.799 (imagen de la firma + registro inalterable + código y huella verificables). Sirve para recetas y órdenes comunes. Las recetas de medicamentos controlados (receta retenida o cheque) siguen requiriendo el formato que exija el SAG/ISP. Una *firma electrónica avanzada* requiere un proveedor acreditado (pago) y se puede integrar más adelante.
 
-### 1. Crear la base de datos
-1. Crear cuenta en [supabase.com](https://supabase.com) con el correo de la clínica y un proyecto nuevo (región São Paulo, plan gratuito).
-2. **SQL Editor → New query**: pegar todo `supabase/esquema.sql` y presionar **Run**.
-3. **Authentication → Sign In / Providers**: desactivar **Allow new users to sign up** (nadie puede crearse una cuenta solo).
-4. **Authentication → URL Configuration**: Site URL `https://vetlosandes.cl/app/` y agregar la misma en Redirect URLs.
+## Puesta en marcha (una vez)
+
+### 1. Base de datos (Supabase)
+1. Crear cuenta en [supabase.com](https://supabase.com) y un proyecto (región São Paulo, plan gratuito para empezar).
+2. **SQL Editor → New query**: pegar todo `supabase/esquema.sql` y **Run**.
+3. **Authentication → URL Configuration**: Site URL = dirección donde quede la app (ej. `https://vetlosandes.cl/app/`) y la misma en Redirect URLs.
+4. **Authentication → Sign In / Providers → Email**: dejar activo *Confirm email*.
 
 ### 2. Conectar la app
-En **Project Settings → API Keys** copiar la *Project URL* y la clave **anon / publishable** a `config.js` (`SUPABASE_URL` y `SUPABASE_ANON_KEY`). Esa clave es pública por diseño; los permisos de la base protegen los datos.
+En **Project Settings → API Keys** copiar la *Project URL* y la clave **anon / publishable** a `config.js`. Esa clave es pública por diseño.
 
-### 3. Crear las cuentas del equipo
-**Authentication → Users → Add user → Send invitation** con el correo de cada persona. La **primera cuenta** queda como administrador. Cada persona recibe un enlace, crea su contraseña y entra. En la app, en **Equipo**, el administrador asigna el rol y el "nombre en la agenda" (`Eric Savard`, `Arlette Borie`…) de quienes atienden.
+### 3. Correos (recetas, órdenes y recordatorios)
+1. Crear cuenta en [resend.com](https://resend.com) (gratis hasta 3.000 correos al mes) y verificar un dominio para enviar (ej. `avisos.vetlosandes.cl`).
+2. Supabase → **Edge Functions → Deploy a new function → Via editor**: nombre `correo`, pegar `supabase/functions/correo/index.ts` y desplegar.
+3. **Edge Functions → Secrets**: `RESEND_API_KEY`, `CORREO_REMITENTE` (ej. `Avisos <avisos@vetlosandes.cl>`) y `CRON_SECRET` (una clave larga inventada).
+4. **Database → Extensions**: activar `pg_cron` y `pg_net`. Luego en SQL Editor pegar `supabase/cron.sql` reemplazando `TU-PROYECTO` y `TU_CRON_SECRET`.
 
-### 4. Conectar las reservas web y los recordatorios
-En el Google Apps Script de reservas (script.google.com, cuenta de la veterinaria):
+### 4. Primer uso
+Abrir la app → **Crear una cuenta** → confirmar el correo → **Registra tu clínica**. Luego en **Equipo** invitar a cada persona y pedirle que cree su cuenta con ese mismo correo. Cada profesional entra a Equipo → su nombre → completa horario, RUT, título y dibuja su firma.
+
+### 5. Solo Veterinaria Los Andes: reservas de vetlosandes.cl
+En el Google Apps Script de reservas:
 1. Reemplazar el código por `supabase/reservas-apps-script.gs`.
-2. **Configuración del proyecto → Propiedades del script**: agregar `SUPABASE_URL` y `SUPABASE_SERVICE_KEY` (clave **service_role / secret**: es privada, va solo aquí).
-3. Ejecutar una vez la función **instalarTareas** y aceptar los permisos.
-4. **Implementar → Gestionar implementaciones → editar → Nueva versión** (la URL `/exec` de la web no cambia).
+2. **Propiedades del script**: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (clave **service_role / secret**, privada) y `CLINICA_ID` (Supabase → Table Editor → clinicas → id).
+3. Ejecutar una vez **instalarTareas** y aceptar permisos.
+4. **Implementar → Gestionar implementaciones → editar → Nueva versión** (la URL `/exec` no cambia).
 
-Desde ahí: cada reserva web entra a la agenda de la app; las horas agendadas en la app dejan de aparecer libres en la web; si una reserva web se cancela o se mueve en la app, Google Calendar se actualiza; y cada 15 minutos se envían los recordatorios pendientes.
+Así cada reserva web entra a la agenda; las horas tomadas en la app dejan de aparecer libres en la web; y si una reserva web se mueve o cancela en la app, Google Calendar se actualiza.
 
 ## Instalar en cada equipo
-- **Computador (Chrome o Edge)**: abrir `https://vetlosandes.cl/app/` → ícono de instalar en la barra de direcciones → *Instalar*.
-- **Android (Chrome)**: menú ⋮ → *Agregar a la pantalla principal* / *Instalar app*.
-- **iPhone (Safari)**: botón Compartir → *Agregar a inicio*.
+- **Computador (Chrome o Edge)**: abrir la app → ícono de instalar en la barra de direcciones.
+- **Android (Chrome)**: menú ⋮ → *Instalar app*.
+- **iPhone (Safari)**: Compartir → *Agregar a inicio*.
 
-Queda con ícono propio, abre en su propia ventana y se actualiza sola.
-
-## Más adelante
-- **Play Store / App Store**: la misma app se puede empaquetar con [PWABuilder](https://www.pwabuilder.com) o Capacitor sin reescribirla.
-- **WhatsApp automático** (sin tocar el botón): requiere la API de WhatsApp Business de Meta, que cobra por mensaje.
-- Ideas: recetas en PDF, adjuntar exámenes, caja y cobros, inventario.
+## Para venderla a otras clínicas (próximos pasos)
+- Nombre y logo definitivos, dominio propio y repositorio propio.
+- Cobro mensual (Mercado Pago / Flow) y plan de prueba.
+- Términos de uso y política de privacidad (Ley 19.628 y Ley 21.719 de datos personales).
+- Publicar en Play Store / App Store (PWABuilder o Capacitor, sin reescribir).
+- WhatsApp automático (API de Meta, cobra por mensaje), inventario, caja y cobros.
 
 ## Archivos
-- `index.html`, `app.js`, `datos.js`, `estilos.css`: la app.
-- `config.js`: conexión a Supabase y horarios de atención.
-- `sw.js`, `manifest.webmanifest`, `iconos/`: instalación y funcionamiento sin señal.
-- `vendor/supabase.js`: librería oficial de Supabase (v2.120.1) incluida para no depender de otros sitios.
-- `supabase/esquema.sql`: tablas y permisos. `supabase/reservas-apps-script.gs`: script de reservas actualizado.
+- `index.html`, `app.js`, `datos.js`, `documentos.js`, `estilos.css`: la app. `verificar.html`, `verificar.js`: verificación pública.
+- `config.js`: conexión a Supabase y nombre del producto.
+- `sw.js`, `manifest.webmanifest`, `iconos/`: instalación y uso sin señal.
+- `vendor/`: librerías incluidas (Supabase 2.120.1, jsPDF 4.2.1, qrcode 1.5.4).
+- `supabase/esquema.sql`: tablas y permisos. `supabase/functions/correo/index.ts`: envío de correos. `supabase/cron.sql`: recordatorios cada 15 min. `supabase/reservas-apps-script.gs`: reservas de vetlosandes.cl.

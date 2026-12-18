@@ -10,8 +10,10 @@
  * 4. Configuración del proyecto (ícono de engranaje) > Propiedades del script > agregar:
  *      SUPABASE_URL          = https://xxxx.supabase.co
  *      SUPABASE_SERVICE_KEY  = clave "service_role" (o "secret") de Supabase > Project Settings > API Keys
+ *      CLINICA_ID            = id de la clínica (en la app: Supabase > Table Editor > clinicas > columna id)
  *    Esa clave es privada: solo va aquí, nunca en la página web ni en la app.
- * 5. Ejecutar una vez la función "instalarTareas" (envía los recordatorios 24 h antes, cada 15 minutos revisa).
+ * 5. Ejecutar una vez la función "instalarTareas" (cada 15 minutos refleja en Google Calendar lo que se mueve o cancela en la app).
+ *    Los recordatorios 24 h antes los envía la app (función "correo" de Supabase), no este script.
  * 6. Implementar > Gestionar implementaciones > editar > Nueva versión (la URL /exec no cambia).
  */
 const VETS = ['Eric Savard', 'Arlette Borie'];
@@ -59,7 +61,8 @@ function ocupadas_(vet, f){
 }
 
 // ---------- Supabase (app clínica) ----------
-function sbActivo_(){ return !!(PROPS.getProperty('SUPABASE_URL') && PROPS.getProperty('SUPABASE_SERVICE_KEY')); }
+function sbActivo_(){ return !!(PROPS.getProperty('SUPABASE_URL') && PROPS.getProperty('SUPABASE_SERVICE_KEY') && PROPS.getProperty('CLINICA_ID')); }
+function clinica_(){ return 'clinica_id=eq.' + PROPS.getProperty('CLINICA_ID'); }
 function sb_(metodo, ruta, cuerpo){
   const r = UrlFetchApp.fetch(PROPS.getProperty('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + ruta, {
     method: metodo, muteHttpExceptions: true, contentType: 'application/json',
@@ -74,7 +77,7 @@ function citasApp_(vet, f){
   try {
     const desde = fecha_(f,'00:00').toISOString(), hasta = fecha_(f,'23:59').toISOString();
     // Las reservas web ya están en Calendar; aquí solo faltan las agendadas desde la app.
-    return sb_('get', 'citas?select=inicio,duracion_min&origen=eq.app&estado=neq.cancelada&veterinario=eq.' + encodeURIComponent(vet) +
+    return sb_('get', 'citas?select=inicio,duracion_min&' + clinica_() + '&origen=eq.app&estado=neq.cancelada&veterinario=eq.' + encodeURIComponent(vet) +
       '&inicio=gte.' + encodeURIComponent(desde) + '&inicio=lte.' + encodeURIComponent(hasta)) || [];
   } catch (err) { Logger.log(err); return []; }
 }
@@ -111,7 +114,7 @@ function doPost(e){
     registrar_(d);
     if (sbActivo_()) {
       try {
-        sb_('post', 'citas', {inicio: ini.toISOString(), duracion_min: MIN, veterinario: d.vet, tutor_nombre: limpio(d.tutor),
+        sb_('post', 'citas', {clinica_id: PROPS.getProperty('CLINICA_ID'), inicio: ini.toISOString(), duracion_min: MIN, veterinario: d.vet, tutor_nombre: limpio(d.tutor),
           telefono: limpio(d.fono), correo: limpio(d.correo), mascota: limpio(d.mascota), especie: limpio(d.especie),
           motivo: limpio(d.motivo), origen: 'web', evento_google_id: ev.getId()});
       } catch (err) { Logger.log(err); }
@@ -176,82 +179,26 @@ function configurar(){
 
 
 // ============================================================
-// Recordatorios 24 h antes y sincronización con la app clínica.
-// Ejecutar UNA vez "instalarTareas"; luego corre sola cada 15 minutos.
+// Sincronización con la app clínica. Ejecutar UNA vez "instalarTareas"; luego corre sola cada 15 minutos.
 // ============================================================
 function instalarTareas(){
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tareaPeriodica').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('tareaPeriodica').timeBased().everyMinutes(15).create();
   tareaPeriodica();
-  Logger.log('Listo: los recordatorios se revisan cada 15 minutos.');
+  Logger.log('Listo: Google Calendar se sincroniza con la app cada 15 minutos.');
 }
 
 function tareaPeriodica(){
   if (!sbActivo_()) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return;
-  try { recordarCitas_(); recordarVacunas_(); sincronizarCalendario_(); }
-  finally { lock.releaseLock(); }
-}
-
-function fechaLarga_(d){
-  const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
-  const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  const n = k => Number(Utilities.formatDate(d, ZONA, k));
-  return dias[n('u') % 7] + ' ' + n('d') + ' de ' + meses[n('M') - 1];
-}
-const correoOk_ = c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c || '');
-const tratoVet_ = v => /arlette/i.test(v) ? 'la Dra. ' + v : 'el Dr. ' + v;
-const PIE_ = "\n\nVeterinaria Los Andes\nO'Higgins 178, Los Andes · +56 9 7477 7300\nhttps://vetlosandes.cl";
-
-// Citas que empiezan dentro de las próximas 24 h y aún no tienen aviso: correo al tutor y al veterinario.
-function recordarCitas_(){
-  const ahora = new Date(), en24 = new Date(ahora.getTime() + 24*3600*1000);
-  const hace2h = new Date(ahora.getTime() - 2*3600*1000);
-  const citas = sb_('get', 'citas?select=*&recordatorio_enviado=is.null&estado=in.(agendada,confirmada)' +
-    '&inicio=gt.' + encodeURIComponent(ahora.toISOString()) + '&inicio=lte.' + encodeURIComponent(en24.toISOString())) || [];
-  citas.forEach(c => {
-    // Si se agendó hace menos de 2 horas no hace falta recordarla: el tutor la acaba de pedir.
-    if (new Date(c.creado) > hace2h) { sb_('patch', 'citas?id=eq.' + c.id, {recordatorio_enviado: ahora.toISOString()}); return; }
-    const ini = new Date(c.inicio), hora = Utilities.formatDate(ini, ZONA, 'HH:mm');
-    const cuando = fechaLarga_(ini) + ' a las ' + hora;
-    if (correoOk_(c.correo)) {
-      MailApp.sendEmail(c.correo, 'Recordatorio: hora de ' + (c.mascota || 'tu mascota') + ' mañana · Veterinaria Los Andes',
-        'Hola' + (c.tutor_nombre ? ' ' + c.tutor_nombre : '') + ',\n\nTe recordamos la hora de ' + (c.mascota || 'tu mascota') +
-        ' con ' + tratoVet_(c.veterinario) + ' el ' + cuando + '.\n\nSi no puedes asistir, avísanos respondiendo este correo o por WhatsApp al +56 9 7477 7300.' + PIE_,
-        {name: 'Veterinaria Los Andes', replyTo: AVISO_CORREO});
-    }
-    const vet = AVISO_VET[c.veterinario];
-    if (vet) MailApp.sendEmail(vet, 'Mañana: ' + hora + ' · ' + (c.mascota || '') + ' (' + (c.tutor_nombre || '') + ')',
-      'Cita del ' + cuando + '\nMascota: ' + (c.mascota || '') + ' (' + (c.especie || '') + ')\nTutor: ' + (c.tutor_nombre || '') +
-      '\nWhatsApp: ' + (c.telefono || '') + '\nMotivo: ' + (c.motivo || ''), {name: 'Agenda VetLosAndes'});
-    sb_('patch', 'citas?id=eq.' + c.id, {recordatorio_enviado: ahora.toISOString()});
-  });
-}
-
-// Vacunas y antiparasitarios que vencen mañana: correo al tutor, el día anterior desde las 9:00.
-function recordarVacunas_(){
-  const ahora = new Date();
-  if (Number(Utilities.formatDate(ahora, ZONA, 'H')) < 9) return;
-  const manana = Utilities.formatDate(new Date(ahora.getTime() + 24*3600*1000), ZONA, 'yyyy-MM-dd');
-  const vs = sb_('get', 'vacunas?select=*,paciente:pacientes(nombre,fallecido,tutor:tutores(nombre,correo))&recordatorio_enviado=is.null&proxima=eq.' + manana) || [];
-  vs.forEach(v => {
-    const p = v.paciente || {}, t = p.tutor || {};
-    if (!p.fallecido && correoOk_(t.correo)) {
-      const que = v.tipo === 'Vacuna' ? 'la vacuna ' + v.producto : 'el ' + v.tipo.toLowerCase() + ' (' + v.producto + ')';
-      MailApp.sendEmail(t.correo, 'Recordatorio: ' + (p.nombre || 'tu mascota') + ' tiene ' + (v.tipo === 'Vacuna' ? 'vacuna' : 'dosis') + ' mañana',
-        'Hola' + (t.nombre ? ' ' + t.nombre : '') + ',\n\nTe recordamos que mañana a ' + (p.nombre || 'tu mascota') + ' le corresponde ' + que +
-        '.\n\nPuedes reservar tu hora en https://vetlosandes.cl o escribirnos por WhatsApp al +56 9 7477 7300.' + PIE_,
-        {name: 'Veterinaria Los Andes', replyTo: AVISO_CORREO});
-    }
-    sb_('patch', 'vacunas?id=eq.' + v.id, {recordatorio_enviado: ahora.toISOString()});
-  });
+  try { sincronizarCalendario_(); } finally { lock.releaseLock(); }
 }
 
 // Reservas web movidas o canceladas desde la app: se reflejan en Google Calendar para que la web muestre bien las horas libres.
 function sincronizarCalendario_(){
   const desde = new Date(Date.now() - 24*3600*1000).toISOString();
   const cs = sb_('get', 'citas?select=id,veterinario,inicio,duracion_min,estado,evento_google_id,mascota,especie,tutor_nombre' +
-    '&evento_google_id=not.is.null&inicio=gte.' + encodeURIComponent(desde)) || [];
+    '&' + clinica_() + '&evento_google_id=not.is.null&inicio=gte.' + encodeURIComponent(desde)) || [];
   cs.forEach(c => {
     try {
       let ev = null;

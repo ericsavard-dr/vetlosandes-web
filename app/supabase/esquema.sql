@@ -1,52 +1,137 @@
 -- ============================================================
--- VetLosAndes · Base de datos de la app clínica
+-- App veterinaria · Base de datos (varias clínicas)
 -- Pegar completo en Supabase > SQL Editor > New query > Run.
 -- Se puede volver a ejecutar sin perder datos.
+-- Cada clínica ve solo sus propios datos.
 -- ============================================================
 
--- ---------- Equipo (cuentas de la clínica) ----------
+create extension if not exists pgcrypto;
+
+-- ---------- Clínicas ----------
+create table if not exists public.clinicas (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  rut text,
+  direccion text,
+  ciudad text,
+  telefono text,
+  correo text,
+  sitio_web text,
+  logo text,                       -- imagen en data URL (PNG/JPG, se achica en la app)
+  minutos_cita int not null default 30 check (minutos_cita between 5 and 240),
+  zona text not null default 'America/Santiago',
+  creado timestamptz not null default now()
+);
+
+-- ---------- Equipo ----------
 create table if not exists public.perfiles (
   id uuid primary key references auth.users(id) on delete cascade,
+  clinica_id uuid references public.clinicas(id) on delete set null,
   nombre text not null default '',
   correo text,
   rol text not null default 'recepcion' check (rol in ('admin','veterinario','recepcion')),
-  -- Nombre con que aparece en la agenda de la web (ej. 'Eric Savard'). Vacío si no atiende.
-  agenda_nombre text,
+  agenda_nombre text,              -- cómo aparece en la agenda; vacío si no atiende
+  horario jsonb,                   -- {"1":[["09:00","13:00"]], ... "6":[...]} 1=lunes
+  rut text,
+  titulo text,                     -- ej. "Médico Veterinario · Universidad de Chile"
+  firma text,                      -- imagen de su firma (data URL); solo la cambia su dueño
   activo boolean not null default true,
   creado timestamptz not null default now()
 );
 
--- Cada cuenta creada en Authentication recibe su perfil. La primera queda como admin.
+create table if not exists public.invitaciones (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null references public.clinicas(id) on delete cascade,
+  correo text not null,
+  rol text not null default 'veterinario' check (rol in ('admin','veterinario','recepcion')),
+  creado timestamptz not null default now(),
+  unique (clinica_id, correo)
+);
+
+-- Funciones de permisos (security definer para no caer en recursión de políticas)
+create or replace function public.mi_clinica() returns uuid
+language sql stable security definer set search_path = public as $$
+  select clinica_id from public.perfiles where id = auth.uid() and activo;
+$$;
+create or replace function public.mi_rol() returns text
+language sql stable security definer set search_path = public as $$
+  select rol from public.perfiles where id = auth.uid();
+$$;
+create or replace function public.es_miembro() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.mi_clinica() is not null;
+$$;
+create or replace function public.es_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfiles where id = auth.uid() and activo and rol = 'admin' and clinica_id is not null);
+$$;
+
+-- Al crear una cuenta: si tiene invitación entra a esa clínica; si no, queda sin clínica y puede crear la suya.
 create or replace function public.nuevo_perfil() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare inv public.invitaciones;
 begin
-  insert into public.perfiles (id, correo, nombre, rol)
+  select * into inv from public.invitaciones where lower(correo) = lower(new.email) order by creado limit 1;
+  insert into public.perfiles (id, correo, nombre, clinica_id, rol)
   values (new.id, new.email, coalesce(new.raw_user_meta_data->>'nombre', split_part(new.email,'@',1)),
-          case when exists (select 1 from public.perfiles) then 'recepcion' else 'admin' end)
+          inv.clinica_id, coalesce(inv.rol, 'recepcion'))
   on conflict (id) do nothing;
+  if inv.id is not null then delete from public.invitaciones where id = inv.id; end if;
   return new;
 end $$;
 drop trigger if exists al_crear_usuario on auth.users;
 create trigger al_crear_usuario after insert on auth.users
   for each row execute function public.nuevo_perfil();
 
-create or replace function public.es_miembro() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.perfiles where id = auth.uid() and activo);
-$$;
-create or replace function public.es_admin() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.perfiles where id = auth.uid() and activo and rol = 'admin');
-$$;
+-- Para cuentas que ya existían cuando se las invitó.
+create or replace function public.aceptar_invitacion() returns uuid
+language plpgsql security definer set search_path = public as $$
+declare inv public.invitaciones; correo_usuario text;
+begin
+  select email into correo_usuario from auth.users where id = auth.uid();
+  if exists (select 1 from public.perfiles where id = auth.uid() and clinica_id is not null) then
+    return (select clinica_id from public.perfiles where id = auth.uid());
+  end if;
+  select * into inv from public.invitaciones where lower(correo) = lower(correo_usuario) order by creado limit 1;
+  if inv.id is null then return null; end if;
+  update public.perfiles set clinica_id = inv.clinica_id, rol = inv.rol, activo = true where id = auth.uid();
+  delete from public.invitaciones where id = inv.id;
+  return inv.clinica_id;
+end $$;
 
-create or replace function public.mi_rol() returns text
-language sql stable security definer set search_path = public as $$
-  select rol from public.perfiles where id = auth.uid();
-$$;
+-- Registrar una clínica nueva: quien la crea queda como administrador.
+create or replace function public.crear_clinica(p_nombre text, p_ciudad text default null, p_telefono text default null) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare nueva uuid;
+begin
+  if auth.uid() is null then raise exception 'Debes iniciar sesión'; end if;
+  if exists (select 1 from public.perfiles where id = auth.uid() and clinica_id is not null) then
+    raise exception 'Tu cuenta ya pertenece a una clínica';
+  end if;
+  if coalesce(trim(p_nombre), '') = '' then raise exception 'Falta el nombre de la clínica'; end if;
+  insert into public.clinicas (nombre, ciudad, telefono, correo)
+    values (trim(p_nombre), p_ciudad, p_telefono, (select email from auth.users where id = auth.uid()))
+    returning id into nueva;
+  update public.perfiles set clinica_id = nueva, rol = 'admin', activo = true where id = auth.uid();
+  return nueva;
+end $$;
+
+-- La firma de cada profesional solo la puede cambiar esa persona.
+create or replace function public.proteger_firma() returns trigger
+language plpgsql as $$
+begin
+  if new.firma is distinct from old.firma and auth.uid() is not null and auth.uid() <> new.id then
+    raise exception 'Solo cada profesional puede cambiar su propia firma';
+  end if;
+  return new;
+end $$;
+drop trigger if exists proteger_firma on public.perfiles;
+create trigger proteger_firma before update on public.perfiles for each row execute function public.proteger_firma();
 
 -- ---------- Tutores y pacientes ----------
 create table if not exists public.tutores (
   id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
   nombre text not null,
   rut text,
   telefono text,
@@ -56,9 +141,11 @@ create table if not exists public.tutores (
   notas text,
   creado timestamptz not null default now()
 );
+create index if not exists tutores_clinica on public.tutores(clinica_id);
 
 create table if not exists public.pacientes (
   id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
   tutor_id uuid references public.tutores(id) on delete set null,
   nombre text not null,
   especie text not null default 'Perro',
@@ -74,10 +161,12 @@ create table if not exists public.pacientes (
   creado timestamptz not null default now()
 );
 create index if not exists pacientes_tutor on public.pacientes(tutor_id);
+create index if not exists pacientes_clinica on public.pacientes(clinica_id);
 
 -- ---------- Ficha clínica ----------
 create table if not exists public.consultas (
   id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
   paciente_id uuid not null references public.pacientes(id) on delete cascade,
   fecha timestamptz not null default now(),
   veterinario_id uuid references public.perfiles(id),
@@ -97,6 +186,7 @@ create index if not exists consultas_paciente on public.consultas(paciente_id, f
 
 create table if not exists public.vacunas (
   id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
   paciente_id uuid not null references public.pacientes(id) on delete cascade,
   tipo text not null default 'Vacuna' check (tipo in ('Vacuna','Antiparasitario interno','Antiparasitario externo','Otro')),
   producto text not null,
@@ -113,9 +203,10 @@ create index if not exists vacunas_proxima on public.vacunas(proxima) where reco
 -- ---------- Agenda ----------
 create table if not exists public.citas (
   id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
   inicio timestamptz not null,
   duracion_min int not null default 30 check (duracion_min between 5 and 480),
-  veterinario text not null,             -- nombre de agenda: 'Eric Savard', 'Arlette Borie', ...
+  veterinario text not null,
   paciente_id uuid references public.pacientes(id) on delete set null,
   tutor_id uuid references public.tutores(id) on delete set null,
   tutor_nombre text,
@@ -131,40 +222,121 @@ create table if not exists public.citas (
   creado_por uuid references public.perfiles(id),
   creado timestamptz not null default now()
 );
-create index if not exists citas_inicio on public.citas(inicio);
+create index if not exists citas_inicio on public.citas(clinica_id, inicio);
 
--- ---------- Permisos: solo cuentas activas de la clínica ----------
-alter table public.perfiles  enable row level security;
-alter table public.tutores   enable row level security;
-alter table public.pacientes enable row level security;
-alter table public.consultas enable row level security;
-alter table public.vacunas   enable row level security;
-alter table public.citas     enable row level security;
+-- ---------- Recetas y órdenes firmadas ----------
+create table if not exists public.documentos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  folio bigint,
+  tipo text not null check (tipo in ('receta','orden')),
+  paciente_id uuid not null references public.pacientes(id) on delete cascade,
+  consulta_id uuid references public.consultas(id) on delete set null,
+  fecha timestamptz not null default now(),
+  contenido jsonb not null,        -- ítems, notas y copia de los datos de clínica, paciente, tutor y firmante
+  firma_img text,                  -- copia de la firma al momento de firmar
+  firmado_por uuid not null default auth.uid() references public.perfiles(id),
+  codigo text not null unique,     -- código de verificación impreso en el PDF
+  hash text not null,              -- SHA-256 del contenido firmado
+  anulado boolean not null default false,
+  anulado_motivo text,
+  enviado_a text[],
+  enviado_en timestamptz,
+  creado timestamptz not null default now()
+);
+create index if not exists documentos_paciente on public.documentos(paciente_id, fecha desc);
 
-drop policy if exists "equipo ve perfiles" on public.perfiles;
-create policy "equipo ve perfiles" on public.perfiles for select using (public.es_miembro() or id = auth.uid());
-drop policy if exists "admin edita perfiles" on public.perfiles;
-create policy "admin edita perfiles" on public.perfiles for update using (public.es_admin()) with check (public.es_admin());
-drop policy if exists "cada uno edita su nombre" on public.perfiles;
-create policy "cada uno edita su nombre" on public.perfiles for update using (id = auth.uid() and public.es_miembro())
-  with check (id = auth.uid() and rol = public.mi_rol() and activo);
+-- Folio correlativo por clínica y tipo. Lo firmado no se puede modificar (solo anular o marcar enviado).
+create or replace function public.documento_folio() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext(new.clinica_id::text || new.tipo));
+  select coalesce(max(folio), 0) + 1 into new.folio from public.documentos where clinica_id = new.clinica_id and tipo = new.tipo;
+  return new;
+end $$;
+drop trigger if exists documento_folio on public.documentos;
+create trigger documento_folio before insert on public.documentos for each row execute function public.documento_folio();
+
+create or replace function public.documento_inmutable() returns trigger
+language plpgsql as $$
+begin
+  if (new.contenido, new.firma_img, new.codigo, new.hash, new.folio, new.tipo, new.paciente_id, new.firmado_por, new.fecha, new.clinica_id)
+     is distinct from
+     (old.contenido, old.firma_img, old.codigo, old.hash, old.folio, old.tipo, old.paciente_id, old.firmado_por, old.fecha, old.clinica_id) then
+    raise exception 'Un documento firmado no se puede modificar. Anúlalo y emite uno nuevo.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists documento_inmutable on public.documentos;
+create trigger documento_inmutable before update on public.documentos for each row execute function public.documento_inmutable();
+
+-- Verificación pública: con el código del PDF cualquiera (farmacia, laboratorio) confirma que el documento es auténtico.
+create or replace function public.verificar_documento(p_codigo text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('tipo', d.tipo, 'folio', d.folio, 'fecha', d.fecha, 'contenido', d.contenido,
+    'hash', d.hash, 'codigo', d.codigo, 'anulado', d.anulado, 'anulado_motivo', d.anulado_motivo)
+  from public.documentos d where d.codigo = upper(trim(p_codigo));
+$$;
+revoke all on function public.verificar_documento(text) from public;
+grant execute on function public.verificar_documento(text) to anon, authenticated;
+
+-- ---------- Permisos ----------
+alter table public.clinicas     enable row level security;
+alter table public.perfiles     enable row level security;
+alter table public.invitaciones enable row level security;
+alter table public.tutores      enable row level security;
+alter table public.pacientes    enable row level security;
+alter table public.consultas    enable row level security;
+alter table public.vacunas      enable row level security;
+alter table public.citas        enable row level security;
+alter table public.documentos   enable row level security;
+
+drop policy if exists "ver mi clinica" on public.clinicas;
+create policy "ver mi clinica" on public.clinicas for select using (id = public.mi_clinica());
+drop policy if exists "admin edita clinica" on public.clinicas;
+create policy "admin edita clinica" on public.clinicas for update using (id = public.mi_clinica() and public.es_admin())
+  with check (id = public.mi_clinica());
+
+drop policy if exists "ver equipo" on public.perfiles;
+create policy "ver equipo" on public.perfiles for select using (id = auth.uid() or clinica_id = public.mi_clinica());
+drop policy if exists "admin edita equipo" on public.perfiles;
+create policy "admin edita equipo" on public.perfiles for update
+  using (public.es_admin() and clinica_id = public.mi_clinica()) with check (clinica_id = public.mi_clinica());
+drop policy if exists "cada uno edita lo suyo" on public.perfiles;
+create policy "cada uno edita lo suyo" on public.perfiles for update using (id = auth.uid() and public.es_miembro())
+  with check (id = auth.uid() and rol = public.mi_rol() and clinica_id = public.mi_clinica() and activo);
+
+drop policy if exists "admin invita" on public.invitaciones;
+create policy "admin invita" on public.invitaciones for all
+  using (public.es_admin() and clinica_id = public.mi_clinica())
+  with check (public.es_admin() and clinica_id = public.mi_clinica());
 
 do $$
 declare t text;
 begin
-  foreach t in array array['tutores','pacientes','consultas','vacunas','citas'] loop
+  foreach t in array array['tutores','pacientes','vacunas','citas'] loop
     execute format('drop policy if exists "equipo trabaja" on public.%I', t);
-    execute format('create policy "equipo trabaja" on public.%I for all using (public.es_miembro()) with check (public.es_miembro())', t);
+    execute format('create policy "equipo trabaja" on public.%I for all using (clinica_id = public.mi_clinica()) with check (clinica_id = public.mi_clinica())', t);
   end loop;
 end $$;
 
--- Borrar fichas clínicas queda reservado al admin.
-drop policy if exists "equipo trabaja" on public.consultas;
-drop policy if exists "equipo lee y escribe" on public.consultas;
+-- Consultas: el equipo lee, agrega y corrige; solo el admin borra.
+drop policy if exists "equipo lee" on public.consultas;
 drop policy if exists "equipo agrega" on public.consultas;
 drop policy if exists "equipo corrige" on public.consultas;
 drop policy if exists "admin borra" on public.consultas;
-create policy "equipo lee y escribe" on public.consultas for select using (public.es_miembro());
-create policy "equipo agrega" on public.consultas for insert with check (public.es_miembro());
-create policy "equipo corrige" on public.consultas for update using (public.es_miembro()) with check (public.es_miembro());
-create policy "admin borra" on public.consultas for delete using (public.es_admin());
+create policy "equipo lee" on public.consultas for select using (clinica_id = public.mi_clinica());
+create policy "equipo agrega" on public.consultas for insert with check (clinica_id = public.mi_clinica());
+create policy "equipo corrige" on public.consultas for update using (clinica_id = public.mi_clinica()) with check (clinica_id = public.mi_clinica());
+create policy "admin borra" on public.consultas for delete using (clinica_id = public.mi_clinica() and public.es_admin());
+
+-- Documentos: todos leen; solo veterinarios y admin firman, y siempre a su propio nombre; anula el admin o quien firmó.
+drop policy if exists "equipo lee documentos" on public.documentos;
+drop policy if exists "profesional firma" on public.documentos;
+drop policy if exists "admin anula" on public.documentos;
+create policy "equipo lee documentos" on public.documentos for select using (clinica_id = public.mi_clinica());
+create policy "profesional firma" on public.documentos for insert
+  with check (clinica_id = public.mi_clinica() and firmado_por = auth.uid() and public.mi_rol() in ('veterinario','admin'));
+create policy "admin anula" on public.documentos for update
+  using (clinica_id = public.mi_clinica() and (public.es_admin() or firmado_por = auth.uid()))
+  with check (clinica_id = public.mi_clinica());

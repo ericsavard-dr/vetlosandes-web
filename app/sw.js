@@ -1,6 +1,6 @@
 // Guarda la app en el equipo para que abra rápido y sin señal. Los datos clínicos no se guardan aquí.
-const VERSION = 'clinica-v1';
-const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'app.js', 'datos.js', 'config.js', 'vendor/supabase.js',
+const VERSION = 'clinica-v2';
+const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'app.js', 'datos.js', 'documentos.js', 'config.js', 'vendor/supabase.js', 'vendor/pdf.js', 'verificar.html', 'verificar.js',
   'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 
 self.addEventListener('install', e => {

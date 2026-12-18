@@ -112,3 +112,4 @@ input,select,textarea{min-width:0;max-width:100%}
   .item .crece{flex-basis:60%}
   dialog .contenido{padding:16px 14px}
 }
+.item .crece > span{display:block}

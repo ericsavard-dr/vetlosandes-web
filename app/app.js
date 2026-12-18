@@ -1,5 +1,6 @@
 import { createClient } from './vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, CLINICA, HORARIOS, MINUTOS_CITA } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, PRODUCTO } from './config.js';
+import { armarContenido, generarPDF, huella, nuevoCodigo, nombreArchivo, EXAMENES } from './documentos.js';
 import { nube, demo } from './datos.js';
 
 // ================= Utilidades =================
@@ -47,23 +48,23 @@ function numeroWA(tel) {
   return d.length >= 11 ? d : '';
 }
 const enlaceWA = (tel, texto) => { const n = numeroWA(tel); return n ? `https://wa.me/${n}?text=${encodeURIComponent(texto)}` : ''; };
-const tratoVet = nombre => /arlette/i.test(nombre) ? 'la Dra. ' + nombre : 'el Dr. ' + nombre;
 const textoRecordatorioCita = c => {
   const d = new Date(c.inicio);
-  return `Hola ${c.tutor_nombre || ''}, le recordamos la hora de ${c.mascota || 'su mascota'} en ${CLINICA.nombre} ` +
-    `el ${fechaLarga(d)} a las ${horaDe(d)} con ${tratoVet(c.veterinario)}. Dirección: ${CLINICA.direccion}. ` +
+  return `Hola ${c.tutor_nombre || ''}, le recordamos la hora de ${c.mascota || 'su mascota'} en ${clinica.nombre} ` +
+    `el ${fechaLarga(d)} a las ${horaDe(d)} con ${c.veterinario}.${clinica.direccion ? ' Dirección: ' + [clinica.direccion, clinica.ciudad].filter(Boolean).join(', ') + '.' : ''} ` +
     `Si no puede asistir, avísenos por este medio. ¡Gracias!`;
 };
 const textoRecordatorioVacuna = v =>
   `Hola ${v.paciente?.tutor?.nombre || ''}, le recordamos que a ${v.paciente?.nombre || 'su mascota'} le corresponde ` +
   `${v.tipo === 'Vacuna' ? 'la vacuna' : 'el ' + v.tipo.toLowerCase()} ${v.producto} el ${fechaLarga(deISO(v.proxima))}. ` +
-  `Puede reservar su hora en https://vetlosandes.cl o respondiendo este mensaje. ${CLINICA.nombre}.`;
+  `Puede reservar su hora respondiendo este mensaje${clinica.sitio_web ? ' o en ' + clinica.sitio_web : ''}. ${clinica.nombre}.`;
 
 const ICONOS = {
   agenda: '<path d="M7 3v3M17 3v3M4 9h16M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/>',
   pacientes: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-2 2-4 2s-4 0-4-2z"/>',
   recordatorios: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
-  equipo: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.8 3 6"/>'
+  equipo: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.8 3 6"/>',
+  clinica: '<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5M12 9v4M10 11h4"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
 
@@ -83,7 +84,7 @@ async function intentar(fn, ok) {
 }
 
 // ================= Inicio y sesión =================
-let db, sb, yo, equipo = [];
+let db, sb, yo, clinica, equipo = [];
 const configurado = SUPABASE_URL && SUPABASE_ANON_KEY;
 const llegoDeInvitacion = /type=(invite|recovery)/.test(location.hash);
 
@@ -105,6 +106,12 @@ async function entrar(usuario) {
   db = nube(sb);
   try { equipo = await db.perfiles(); } catch (e) { equipo = []; }
   yo = equipo.find(p => p.id === usuario.id);
+  if (yo && !yo.clinica_id) {
+    // ¿Lo invitaron a una clínica? Si no, puede crear la suya.
+    const { data: unida } = await sb.rpc('aceptar_invitacion');
+    if (!unida) return pantallaCrearClinica(usuario);
+    equipo = await db.perfiles(); yo = equipo.find(p => p.id === usuario.id);
+  }
   if (!yo || !yo.activo) {
     $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
       <h1>Cuenta sin acceso</h1><p>Tu cuenta (${esc(usuario.email)}) no está activa en la clínica. Pide al administrador que la active en Equipo.</p>
@@ -112,18 +119,40 @@ async function entrar(usuario) {
     document.getElementById('salir').onclick = () => sb.auth.signOut();
     return;
   }
+  clinica = await db.clinica();
   arrancarRutas();
+}
+
+function pantallaCrearClinica(usuario) {
+  $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
+    <h1>Registra tu clínica</h1>
+    <p class="sutil">Tu cuenta (${esc(usuario.email)}) aún no pertenece a ninguna clínica. Si te invitaron, pide que usen este mismo correo. Si no, crea la tuya: quedarás como administrador.</p>
+    <form id="f-clinica">
+      <label>Nombre de la clínica<input name="nombre" required></label>
+      <label>Ciudad<input name="ciudad"></label>
+      <label>Teléfono<input name="telefono" type="tel"></label>
+      <button class="btn">Crear clínica</button><p class="sutil" id="msg"></p>
+      <a href="#" id="salir" class="sutil">Cerrar sesión</a>
+    </form></div></div>`;
+  document.getElementById('salir').onclick = e => { e.preventDefault(); sb.auth.signOut(); };
+  const f = document.getElementById('f-clinica');
+  f.onsubmit = async e => {
+    e.preventDefault(); const v = datosForm(f);
+    const { error } = await sb.rpc('crear_clinica', { p_nombre: v.nombre, p_ciudad: v.ciudad, p_telefono: v.telefono });
+    if (error) { document.getElementById('msg').textContent = error.message; return; }
+    entrar(usuario);
+  };
 }
 
 function entrarDemo() {
   localStorage.setItem('vetlosandes-modo', 'demo');
   db = demo();
-  db.perfiles().then(p => { equipo = p; yo = p[0]; arrancarRutas(); });
+  Promise.all([db.perfiles(), db.clinica()]).then(([p, c]) => { equipo = p; yo = p[0]; clinica = c; arrancarRutas(); });
 }
 
 function pantallaSinConfigurar() {
   $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
-    <h1>VetLosAndes Clínica</h1>
+    <h1>${esc(PRODUCTO)}</h1>
     <p class="sutil">Falta conectar la base de datos de la clínica (archivo <code>config.js</code>). Mientras tanto puedes probar la app con datos de ejemplo que quedan solo en este equipo.</p>
     <button class="btn" id="demo">Probar con datos de ejemplo</button></div></div>`;
   document.getElementById('demo').onclick = entrarDemo;
@@ -131,18 +160,35 @@ function pantallaSinConfigurar() {
 
 function pantallaLogin(mensaje = '') {
   $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
-    <h1>VetLosAndes Clínica</h1>
+    <h1>${esc(PRODUCTO)}</h1>
     <form id="f-login">
+      <label id="l-nombre" hidden>Tu nombre<input name="nombre" autocomplete="name"></label>
       <label>Correo<input name="correo" type="email" autocomplete="username" required></label>
-      <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
-      <button class="btn">Entrar</button>
+      <label>Contraseña<input name="clave" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button class="btn" id="b-entrar">Entrar</button>
       <p class="sutil" id="msg">${esc(mensaje)}</p>
       <a href="#" id="olvide" class="sutil">Olvidé mi contraseña</a>
+      <a href="#" id="registro" class="sutil">¿Primera vez? Crear una cuenta</a>
     </form></div></div>`;
   const f = document.getElementById('f-login'), msg = document.getElementById('msg');
+  let creando = false;
+  document.getElementById('registro').onclick = e => {
+    e.preventDefault(); creando = !creando;
+    document.getElementById('l-nombre').hidden = !creando;
+    document.getElementById('b-entrar').textContent = creando ? 'Crear cuenta' : 'Entrar';
+    e.target.textContent = creando ? 'Ya tengo cuenta' : '¿Primera vez? Crear una cuenta';
+  };
   f.onsubmit = async e => {
     e.preventDefault();
-    const { correo, clave } = datosForm(f);
+    const { correo, clave, nombre } = datosForm(f);
+    if (creando) {
+      msg.textContent = 'Creando cuenta…';
+      const { data, error } = await sb.auth.signUp({ email: correo, password: clave,
+        options: { data: { nombre: nombre || '' }, emailRedirectTo: location.href.split('#')[0] } });
+      if (error) { msg.textContent = 'No se pudo crear: ' + error.message; return; }
+      if (!data.session) { msg.textContent = 'Te enviamos un correo para confirmar tu cuenta. Ábrelo y vuelve a entrar.'; return; }
+      return entrar(data.user);
+    }
     msg.textContent = 'Entrando…';
     const { data, error } = await sb.auth.signInWithPassword({ email: correo, password: clave });
     if (error) { msg.textContent = 'Correo o contraseña incorrectos.'; return; }
@@ -178,7 +224,7 @@ function pantallaNuevaClave() {
 }
 
 // ================= Navegación =================
-const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaPaciente, recordatorios: vistaRecordatorios, equipo: vistaEquipo };
+const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaPaciente, recordatorios: vistaRecordatorios, equipo: vistaEquipo, clinica: vistaClinica };
 function arrancarRutas() {
   window.onhashchange = mostrar;
   if (!/^#\//.test(location.hash)) history.replaceState(null, '', '#/agenda');
@@ -190,10 +236,10 @@ function ruta() {
   return { nombre: RUTAS[nombre] ? nombre : 'agenda', id, params: new URLSearchParams(qs || '') };
 }
 function marco(activa) {
-  const enlaces = [['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo']];
+  const enlaces = [['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo'], ['clinica', 'Clínica']];
   $app.innerHTML = `<div class="marco">
     <nav class="menu">
-      <div class="marca"><img src="iconos/icono-192.png" alt="">VetLosAndes</div>
+      <div class="marca"><img src="${esc(clinica.logo || 'iconos/icono-192.png')}" alt="">${esc(clinica.nombre)}</div>
       ${enlaces.map(([r, t]) => `<a href="#/${r}" class="${r === activa ? 'activo' : ''}">${ico(r)}<span>${t}</span></a>`).join('')}
       <div class="pie">${esc(yo.nombre)}${db.demo ? ' · <b>modo prueba</b>' : ''}<br>
         <button class="btn chico sec" id="salir">${db.demo ? 'Salir del modo prueba' : 'Cerrar sesión'}</button></div>
@@ -213,14 +259,14 @@ async function mostrar() {
 }
 
 // ================= Agenda =================
+const minutosCita = () => clinica?.minutos_cita || 30;
 function veterinarios() {
-  const n = new Set(Object.keys(HORARIOS));
-  equipo.forEach(p => p.activo && p.agenda_nombre && n.add(p.agenda_nombre));
-  return [...n];
+  return [...new Set(equipo.filter(p => p.activo && p.agenda_nombre).map(p => p.agenda_nombre))];
 }
 function bloques(vet, dia) {
-  const out = [];
-  ((HORARIOS[vet] || {})[dia.getDay()] || []).forEach(([a, b]) => {
+  const out = [], MINUTOS_CITA = minutosCita();
+  const horario = equipo.find(p => p.agenda_nombre === vet)?.horario || {};
+  (horario[dia.getDay()] || []).forEach(([a, b]) => {
     const [ha, ma] = a.split(':').map(Number), [hb, mb] = b.split(':').map(Number);
     for (let m = ha * 60 + ma; m + MINUTOS_CITA <= hb * 60 + mb; m += MINUTOS_CITA) out.push(`${dos(Math.floor(m / 60))}:${dos(m % 60)}`);
   });
@@ -255,7 +301,7 @@ async function vistaAgenda(el, r) {
             <span class="chip ${c.estado}">${ESTADOS[c.estado]}</span>${c.origen === 'web' ? '<span class="chip web">Web</span>' : ''}</span>
         </button>` : `<button class="item libre" data-libre="${v}|${h}"><span class="hora">${h}</span><span class="crece">Libre · agendar</span></button>`).join('')
         : '<p class="vacio">No atiende este día</p>'}</div></section>`;
-    }).join('')}</div>`;
+    }).join('') || `<p class="vacio">Aún no hay profesionales con agenda. ${yo.rol === 'admin' ? 'Ve a <a href="#/equipo">Equipo</a> y asigna a cada uno su nombre en la agenda y su horario.' : ''}</p>`}</div>`;
   el.querySelector('#fecha').onchange = e => e.target.value && (location.hash = irA(deISO(e.target.value)));
   el.querySelector('#nueva').onclick = () => dialogoCita({ inicio: `${fechaISO(dia)}T09:00`, veterinario: yo.agenda_nombre || vets[0] });
   el.querySelectorAll('[data-cita]').forEach(b => b.onclick = () => dialogoCita(citas.find(c => c.id === b.dataset.cita)));
@@ -275,7 +321,7 @@ function dialogoCita(c = {}, alGuardar = mostrar) {
       <label>Veterinario<select name="veterinario">${opciones(vets, c.veterinario)}</select></label>
       <label>Día<input type="date" name="dia" value="${fechaISO(ini)}" required></label>
       <label>Hora<input type="time" name="hora" value="${horaDe(ini)}" step="300" required></label>
-      <label>Duración (min)<input type="number" name="duracion_min" value="${c.duracion_min || MINUTOS_CITA}" min="5" max="480" step="5"></label>
+      <label>Duración (min)<input type="number" name="duracion_min" value="${c.duracion_min || minutosCita()}" min="5" max="480" step="5"></label>
       <div class="ancho tarjeta" style="margin:0" id="vinculo"></div>
       <label>Tutor<input name="tutor_nombre" value="${esc(c.tutor_nombre)}"></label>
       <label>Teléfono / WhatsApp<input name="telefono" type="tel" value="${esc(c.telefono)}"></label>
@@ -333,7 +379,7 @@ function dialogoCita(c = {}, alGuardar = mostrar) {
       e.preventDefault();
       const v = datosForm(f);
       const inicio = new Date(`${v.dia}T${v.hora}`);
-      const fila = { veterinario: v.veterinario, inicio: inicio.toISOString(), duracion_min: v.duracion_min || MINUTOS_CITA,
+      const fila = { veterinario: v.veterinario, inicio: inicio.toISOString(), duracion_min: v.duracion_min || minutosCita(),
         tutor_nombre: v.tutor_nombre, telefono: v.telefono, correo: v.correo, mascota: v.mascota, especie: v.especie,
         motivo: v.motivo, estado: v.estado, paciente_id: vinculo?.id || null, tutor_id: vinculo?.tutor_id || null };
       if (c.id) fila.id = c.id; else { fila.origen = 'app'; if (!db.demo) fila.creado_por = yo.id; }
@@ -452,8 +498,9 @@ function dialogoTutor(t) {
 
 async function vistaPaciente(el, r) {
   const p = await db.paciente(r.id);
-  const [consultas, vacunas, citas, hermanos] = await Promise.all([
-    db.consultas(p.id), db.vacunas(p.id), db.citasDePaciente(p.id), p.tutor_id ? db.pacientesDeTutor(p.tutor_id) : []]);
+  const [consultas, vacunas, citas, hermanos, documentos] = await Promise.all([
+    db.consultas(p.id), db.vacunas(p.id), db.citasDePaciente(p.id), p.tutor_id ? db.pacientesDeTutor(p.tutor_id) : [], db.documentos(p.id)]);
+  const puedeFirmar = yo.rol !== 'recepcion';
   const t = p.tutor;
   const nombreVet = id => equipo.find(x => x.id === id)?.nombre || '';
   const hoy = fechaISO(new Date());
@@ -476,7 +523,7 @@ async function vistaPaciente(el, r) {
       ${hermanos.length > 1 ? `<p class="sutil" style="margin:8px 0 0">Otras mascotas: ${hermanos.filter(h => h.id !== p.id).map(h => `<a href="#/paciente/${h.id}">${esc(h.nombre)}</a>`).join(', ')}</p>` : ''}
       <button class="btn chico sec" id="otra" style="margin-top:8px">+ Otra mascota de este tutor</button></div>` : ''}
     <div class="pestanas">
-      ${[['consultas', `Consultas (${consultas.length})`], ['vacunas', `Vacunas y antiparasitarios (${vacunas.length})`], ['citas', `Citas (${citas.length})`]]
+      ${[['consultas', `Consultas (${consultas.length})`], ['vacunas', `Vacunas y antiparasitarios (${vacunas.length})`], ['documentos', `Recetas y órdenes (${documentos.length})`], ['citas', `Citas (${citas.length})`]]
         .map(([k, txt]) => `<button data-t="${k}" class="${k === pestana ? 'activo' : ''}">${txt}</button>`).join('')}
     </div><div id="pest"></div>`;
   const pest = el.querySelector('#pest');
@@ -486,6 +533,7 @@ async function vistaPaciente(el, r) {
     if (k === 'consultas') {
       pest.innerHTML = `<button class="btn" id="nueva-c" style="margin-bottom:10px">+ Nueva consulta</button>` + (consultas.length ? consultas.map(c => `
         <article class="tarjeta consulta"><div class="fila"><h3 class="crece">${esc(fechaHora(c.fecha))} · ${esc(c.motivo || 'Consulta')}</h3>
+          ${puedeFirmar ? `<button class="btn chico sec" data-rc="${c.id}">Receta</button><button class="btn chico sec" data-oc="${c.id}">Orden</button>` : ''}
           <button class="btn chico sec" data-c="${c.id}">Editar</button></div>
           <span class="sutil">${esc(nombreVet(c.veterinario_id))}</span>
           <dl>${[['Anamnesis', c.anamnesis], ['Examen físico', c.examen], ['Peso', c.peso_kg ? c.peso_kg + ' kg' : ''], ['Temperatura', c.temperatura ? c.temperatura + ' °C' : ''],
@@ -494,6 +542,29 @@ async function vistaPaciente(el, r) {
         : '<p class="vacio">Sin consultas registradas.</p>');
       pest.querySelector('#nueva-c').onclick = () => dialogoConsulta({ paciente_id: p.id });
       pest.querySelectorAll('[data-c]').forEach(b => b.onclick = () => dialogoConsulta(consultas.find(c => c.id === b.dataset.c)));
+      const desde = (tipo, id) => { const c = consultas.find(x => x.id === id); dialogoDocumento(tipo, p, { consulta_id: c.id, peso: c.peso_kg, notas: tipo === 'orden' ? c.diagnostico : c.indicaciones }); };
+      pest.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => desde('receta', b.dataset.rc));
+      pest.querySelectorAll('[data-oc]').forEach(b => b.onclick = () => desde('orden', b.dataset.oc));
+    } else if (k === 'documentos') {
+      const peso = consultas.find(c => c.peso_kg)?.peso_kg;
+      pest.innerHTML = (puedeFirmar ? `<div class="fila" style="margin-bottom:10px"><button class="btn" id="n-receta">+ Receta</button><button class="btn" id="n-orden">+ Orden de exámenes</button></div>` :
+        '<p class="sutil">Solo veterinarios pueden emitir recetas y órdenes.</p>') + '<div class="lista">' + (documentos.length ? documentos.map(d => `
+        <div class="item"><span class="crece"><b>${d.tipo === 'receta' ? 'Receta' : 'Orden de exámenes'} N° ${d.folio}
+          ${d.anulado ? '<span class="chip cancelada">Anulado</span>' : ''}</b>
+          <span class="sutil">${esc(fechaHora(d.fecha))} · ${esc(d.contenido?.firmante?.nombre || '')} · ${esc(resumenDoc(d))}</span>
+          ${d.enviado_en ? `<span class="sutil">Enviado a ${esc((d.enviado_a || []).join(', '))} el ${esc(fechaHora(d.enviado_en))}</span>` : ''}</span>
+          <span class="fila"><button class="btn chico sec" data-pdf="${d.id}">PDF</button>
+          ${!d.anulado ? `<button class="btn chico" data-env="${d.id}">Enviar</button>` : ''}
+          ${!d.anulado && (yo.rol === 'admin' || d.firmado_por === yo.id) ? `<button class="btn chico peligro" data-anu="${d.id}">Anular</button>` : ''}</span></div>`).join('')
+        : '<p class="vacio">Sin recetas ni órdenes.</p>') + '</div>';
+      pest.querySelector('#n-receta')?.addEventListener('click', () => dialogoDocumento('receta', p, { peso }));
+      pest.querySelector('#n-orden')?.addEventListener('click', () => dialogoDocumento('orden', p, { peso }));
+      pest.querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => descargarDocumento(documentos.find(d => d.id === b.dataset.pdf), b));
+      pest.querySelectorAll('[data-env]').forEach(b => b.onclick = () => dialogoEnviar(documentos.find(d => d.id === b.dataset.env)));
+      pest.querySelectorAll('[data-anu]').forEach(b => b.onclick = async () => {
+        const motivo = prompt('Motivo de la anulación:'); if (!motivo) return;
+        await intentar(() => db.anularDocumento(b.dataset.anu, motivo), 'Documento anulado'); mostrar();
+      });
     } else if (k === 'vacunas') {
       pest.innerHTML = `<button class="btn" id="nueva-v" style="margin-bottom:10px">+ Registrar</button><div class="lista">` + (vacunas.length ? vacunas.map(v => `
         <button class="item" data-v="${v.id}" style="text-align:left;cursor:pointer"><span class="crece"><b>${esc(v.producto)} <span class="sutil">· ${esc(v.tipo)}</span></b>
@@ -609,38 +680,235 @@ async function vistaRecordatorios(el) {
 }
 
 // ================= Equipo =================
+const ROLES = { admin: 'Administrador', veterinario: 'Veterinario', recepcion: 'Recepción' };
+const DIAS = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'], [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']];
+const horarioTexto = h => (h || []).map(([a, b]) => `${a}-${b}`).join(', ');
+function leerHorario(texto) {
+  const tramos = String(texto || '').split(/[,;]/).map(t => t.trim()).filter(Boolean);
+  return tramos.map(t => {
+    const m = t.match(/^(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?$/);
+    if (!m) throw new Error(`Horario no válido: "${t}". Usa el formato 09:00-13:00`);
+    return [`${dos(m[1])}:${m[2] || '00'}`, `${dos(m[3])}:${m[4] || '00'}`];
+  });
+}
+
 async function vistaEquipo(el) {
   equipo = await db.perfiles();
   const admin = yo.rol === 'admin';
-  const ROLES = { admin: 'Administrador', veterinario: 'Veterinario', recepcion: 'Recepción' };
-  el.innerHTML = `<h1>Equipo</h1>
-    <p class="sutil">Solo las cuentas activas de la clínica pueden entrar y ver fichas. ${admin ? `Para sumar a alguien:
-      en Supabase, <b>Authentication → Users → Invite user</b> con su correo. Recibirá un enlace para crear su contraseña y aparecerá aquí.` : ''}</p>
+  const invitaciones = admin ? await db.invitaciones() : [];
+  el.innerHTML = `<div class="cabecera"><h1>Equipo</h1>${admin ? '<button class="btn" id="invitar">+ Invitar</button>' : ''}</div>
+    <p class="sutil">Solo las cuentas activas de ${esc(clinica.nombre)} pueden entrar y ver fichas.</p>
     <div class="lista">${equipo.map(p => `<div class="item"><span class="crece"><b>${esc(p.nombre)}${p.id === yo.id ? ' (tú)' : ''}</b>
-      <span class="sutil">${esc(p.correo || '')} · ${ROLES[p.rol]}${p.agenda_nombre ? ' · agenda: ' + esc(p.agenda_nombre) : ''}</span></span>
+      <span class="sutil">${esc(p.correo || '')} · ${ROLES[p.rol]}${p.agenda_nombre ? ' · agenda: ' + esc(p.agenda_nombre) : ''}${p.firma ? ' · firma registrada' : ''}</span></span>
       ${p.activo ? '' : '<span class="chip cancelada">Inactivo</span>'}
       ${admin || p.id === yo.id ? `<button class="btn chico sec" data-p="${p.id}">Editar</button>` : ''}</div>`).join('')}</div>
+    ${invitaciones.length ? `<h2>Invitaciones pendientes</h2><div class="lista">${invitaciones.map(i => `<div class="item"><span class="crece"><b>${esc(i.correo)}</b>
+      <span class="sutil">${ROLES[i.rol]} · debe crear su cuenta en esta app con ese correo</span></span>
+      <button class="btn chico peligro" data-inv="${i.id}">Quitar</button></div>`).join('')}</div>` : ''}
     ${db.demo ? '<h2>Modo prueba</h2><button class="btn peligro" id="reiniciar">Borrar cambios y volver a los datos de ejemplo</button>' : ''}`;
-  el.querySelector('#reiniciar')?.addEventListener('click', () => { db.reiniciar(); avisar('Datos de ejemplo restaurados'); mostrar(); });
-  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-    const p = equipo.find(x => x.id === b.dataset.p);
-    const propio = p.id === yo.id;
-    dialogo(`<h2>${esc(p.nombre)}</h2><form class="grid" id="f-per">
-      <label>Nombre<input name="nombre" value="${esc(p.nombre)}" required></label>
-      ${admin ? `<label>Rol<select name="rol"${propio ? ' disabled' : ''}>${Object.entries(ROLES).map(([k, t]) => `<option value="${k}"${k === p.rol ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Nombre en la agenda<input name="agenda_nombre" value="${esc(p.agenda_nombre)}" placeholder="Ej: Eric Savard (vacío si no atiende)"></label>
+  el.querySelector('#reiniciar')?.addEventListener('click', () => { db.reiniciar(); avisar('Datos de ejemplo restaurados'); location.reload(); });
+  el.querySelectorAll('[data-inv]').forEach(b => b.onclick = async () => { await intentar(() => db.borrar('invitaciones', b.dataset.inv), 'Invitación quitada'); mostrar(); });
+  el.querySelector('#invitar')?.addEventListener('click', () => dialogo(`<h2>Invitar al equipo</h2><form class="grid" id="f-inv">
+      <label>Correo<input name="correo" type="email" required></label>
+      <label>Rol<select name="rol">${Object.entries(ROLES).map(([k, t]) => `<option value="${k}"${k === 'veterinario' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p class="ancho sutil">La persona entra a <b>${esc(location.href.split('#')[0])}</b>, toca "Crear una cuenta" con este correo y quedará en tu clínica.</p>
+      <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Invitar</button></div></form>`, d => {
+    const f = d.querySelector('#f-inv');
+    f.onsubmit = async e => { e.preventDefault(); const v = datosForm(f); await intentar(() => db.invitar(v.correo, v.rol), 'Invitación creada'); d.close(); mostrar(); };
+  }));
+  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => dialogoPerfil(equipo.find(x => x.id === b.dataset.p)));
+}
+
+function dialogoPerfil(p) {
+  const admin = yo.rol === 'admin', propio = p.id === yo.id;
+  let firma = p.firma;
+  dialogo(`<h2>${esc(p.nombre)}</h2><form class="grid" id="f-per">
+    <label>Nombre<input name="nombre" value="${esc(p.nombre)}" required></label>
+    <label>RUT<input name="rut" value="${esc(p.rut)}"></label>
+    <label class="ancho">Título profesional (aparece en recetas)<input name="titulo" value="${esc(p.titulo)}" placeholder="Médico Veterinario · Universidad de Chile"></label>
+    ${admin ? `<label>Rol<select name="rol"${propio ? ' disabled' : ''}>${Object.entries(ROLES).map(([k, t]) => `<option value="${k}"${k === p.rol ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       ${!propio ? `<label class="check"><input type="checkbox" name="activo"${p.activo ? ' checked' : ''}> Cuenta activa</label>` : ''}` : ''}
-      <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Guardar</button></div></form>`, d => {
-      const f = d.querySelector('#f-per');
-      f.onsubmit = async e => {
-        e.preventDefault(); const v = datosForm(f);
-        const fila = { id: p.id, nombre: v.nombre };
-        if (admin) { fila.agenda_nombre = v.agenda_nombre; if (!propio) { fila.rol = v.rol; fila.activo = v.activo; } }
-        await intentar(() => db.guardarPerfil(fila), 'Guardado');
-        if (propio) yo = { ...yo, ...fila };
-        d.close(); mostrar();
-      };
+    ${admin || propio ? `<h2 class="ancho" style="margin:10px 0 0">Agenda</h2>
+      <label class="ancho">Nombre en la agenda<input name="agenda_nombre" value="${esc(p.agenda_nombre)}" placeholder="Vacío si no atiende pacientes"></label>
+      ${DIAS.map(([n, t]) => `<label>${t}<input name="h${n}" value="${esc(horarioTexto((p.horario || {})[n]))}" placeholder="09:00-13:00, 14:00-18:00"></label>`).join('')}` : ''}
+    ${propio && p.rol !== 'recepcion' ? `<h2 class="ancho" style="margin:10px 0 0">Mi firma</h2>
+      <div class="ancho"><canvas id="pad" width="600" height="200" style="width:100%;max-width:420px;aspect-ratio:3/1;border:1px dashed var(--borde);border-radius:10px;background:#fff;touch-action:none"></canvas>
+      <div class="fila"><button type="button" class="btn chico sec" id="limpiar">Borrar</button>
+        <label class="btn chico sec" style="flex-direction:row">Subir imagen<input type="file" accept="image/*" id="subir-firma" hidden></label>
+        <span class="sutil">Firma con el dedo o el mouse. Solo tú puedes cambiarla.</span></div></div>` : ''}
+    <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Guardar</button></div></form>`, d => {
+    const f = d.querySelector('#f-per');
+    const pad = d.querySelector('#pad');
+    let rayado = false;
+    if (pad) {
+      const ctx = pad.getContext('2d');
+      const pintarFirma = src => { ctx.clearRect(0, 0, pad.width, pad.height); if (!src) return; const im = new Image(); im.onload = () => {
+        const e = Math.min(pad.width / im.width, pad.height / im.height); ctx.drawImage(im, (pad.width - im.width * e) / 2, (pad.height - im.height * e) / 2, im.width * e, im.height * e); }; im.src = src; };
+      pintarFirma(firma);
+      ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f2a4a';
+      const punto = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+      let dibujando = false;
+      pad.onpointerdown = e => { dibujando = true; rayado = true; pad.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+      pad.onpointermove = e => { if (dibujando) { ctx.lineTo(...punto(e)); ctx.stroke(); } };
+      pad.onpointerup = () => { dibujando = false; };
+      d.querySelector('#limpiar').onclick = () => { ctx.clearRect(0, 0, pad.width, pad.height); firma = null; rayado = false; };
+      d.querySelector('#subir-firma').onchange = async e => { const a = e.target.files[0]; if (!a) return; firma = await imagenAchicada(a, 600, 200); rayado = false; pintarFirma(firma); };
+    }
+    f.onsubmit = async e => {
+      e.preventDefault(); const v = datosForm(f);
+      const fila = { id: p.id, nombre: v.nombre, rut: v.rut, titulo: v.titulo };
+      try {
+        if (admin || propio) {
+          fila.agenda_nombre = v.agenda_nombre;
+          const h = {}; DIAS.forEach(([n]) => { const t = leerHorario(v['h' + n]); if (t.length) h[n] = t; });
+          fila.horario = h;
+        }
+      } catch (err) { return avisar(err.message, true); }
+      if (admin && !propio) { fila.rol = v.rol; fila.activo = v.activo; }
+      if (pad) fila.firma = rayado ? pad.toDataURL('image/png') : firma;
+      await intentar(() => db.guardarPerfil(fila), 'Guardado');
+      if (propio) yo = { ...yo, ...fila };
+      equipo = await db.perfiles();
+      d.close(); mostrar();
+    };
+  });
+}
+
+// ================= Clínica =================
+function imagenAchicada(archivo, maxW, maxH) {
+  return new Promise((ok, mal) => {
+    const lector = new FileReader();
+    lector.onload = () => { const im = new Image(); im.onload = () => {
+      const e = Math.min(1, maxW / im.width, maxH / im.height), c = document.createElement('canvas');
+      c.width = Math.round(im.width * e); c.height = Math.round(im.height * e);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png'));
+    }; im.onerror = mal; im.src = lector.result; };
+    lector.onerror = mal; lector.readAsDataURL(archivo);
+  });
+}
+
+async function vistaClinica(el) {
+  clinica = await db.clinica();
+  const admin = yo.rol === 'admin';
+  let logo = clinica.logo;
+  const campo = (n, t, tipo = 'text') => `<label>${t}<input name="${n}" type="${tipo}" value="${esc(clinica[n])}"${admin ? '' : ' disabled'}></label>`;
+  el.innerHTML = `<h1>Clínica</h1>
+    <form class="grid tarjeta" id="f-cli">
+      <div class="ancho fila"><img id="logo" src="${esc(logo || 'iconos/icono-192.png')}" alt="" style="height:72px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px">
+        ${admin ? '<label class="btn sec chico" style="flex-direction:row">Cambiar logo<input type="file" accept="image/*" id="subir-logo" hidden></label>' : ''}
+        <span class="sutil">Aparece en la app, en las recetas y en las órdenes.</span></div>
+      ${campo('nombre', 'Nombre')}${campo('rut', 'RUT')}${campo('direccion', 'Dirección')}${campo('ciudad', 'Ciudad')}
+      ${campo('telefono', 'Teléfono', 'tel')}${campo('correo', 'Correo de contacto', 'email')}${campo('sitio_web', 'Sitio web', 'url')}
+      <label>Duración de cada cita (min)<input name="minutos_cita" type="number" min="5" max="240" step="5" value="${clinica.minutos_cita}"${admin ? '' : ' disabled'}></label>
+      ${admin ? '<div class="acciones"><button class="btn">Guardar</button></div>' : '<p class="ancho sutil">Solo el administrador puede cambiar estos datos.</p>'}
+    </form>`;
+  el.querySelector('#subir-logo')?.addEventListener('change', async e => {
+    const a = e.target.files[0]; if (!a) return;
+    logo = await imagenAchicada(a, 500, 300); el.querySelector('#logo').src = logo;
+  });
+  const f = el.querySelector('#f-cli');
+  f.onsubmit = async e => {
+    e.preventDefault(); const v = datosForm(f);
+    clinica = await intentar(() => db.guardarClinica({ id: clinica.id, ...v, logo }), 'Datos de la clínica guardados');
+    mostrar();
+  };
+}
+
+// ================= Recetas y órdenes =================
+const resumenDoc = d => d.tipo === 'receta' ? (d.contenido?.items || []).map(i => i.medicamento).join(', ') : (d.contenido?.examenes || []).join(', ');
+
+function filaMedicamento(it = {}) {
+  return `<div class="tarjeta med" style="margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+    <label style="grid-column:1/-1">Medicamento<input data-k="medicamento" value="${esc(it.medicamento)}" required placeholder="Amoxicilina + ácido clavulánico"></label>
+    <label>Presentación<input data-k="presentacion" value="${esc(it.presentacion)}" placeholder="Comprimidos 250 mg"></label>
+    <label>Dosis<input data-k="dosis" value="${esc(it.dosis)}" placeholder="1 comprimido"></label>
+    <label>Vía<input data-k="via" value="${esc(it.via)}" placeholder="Oral" list="vias"></label>
+    <label>Frecuencia (cada)<input data-k="frecuencia" value="${esc(it.frecuencia)}" placeholder="12 horas"></label>
+    <label>Duración<input data-k="duracion" value="${esc(it.duracion)}" placeholder="7 días"></label>
+    <label>Cantidad a dispensar<input data-k="cantidad" value="${esc(it.cantidad)}" placeholder="1 caja"></label>
+    <label style="grid-column:1/-1">Indicaciones<input data-k="indicaciones" value="${esc(it.indicaciones)}" placeholder="Dar con comida"></label>
+    <div style="grid-column:1/-1;text-align:right"><button type="button" class="btn chico peligro quitar-med">Quitar</button></div></div>`;
+}
+
+function dialogoDocumento(tipo, paciente, { consulta_id = null, peso = null, notas = '' } = {}) {
+  if (!yo.firma) {
+    return dialogo(`<h2>Primero registra tu firma</h2><p>Para firmar ${tipo === 'receta' ? 'recetas' : 'órdenes'} necesitas tu firma, tu RUT y tu título profesional.</p>
+      <div class="acciones"><button class="btn sec" data-cerrar>Cerrar</button><button class="btn" id="ir">Registrar mi firma</button></div>`, d => {
+      d.querySelector('#ir').onclick = () => { d.close(); dialogoPerfil(equipo.find(p => p.id === yo.id) || yo); };
     });
+  }
+  const receta = tipo === 'receta';
+  dialogo(`<h2>${receta ? 'Nueva receta' : 'Nueva orden de exámenes'} · ${esc(paciente.nombre)}</h2>
+    <form class="grid" id="f-doc">
+      ${receta ? `<div class="ancho lista" id="meds">${filaMedicamento()}</div>
+        <datalist id="vias"><option>Oral</option><option>Subcutánea</option><option>Intramuscular</option><option>Endovenosa</option><option>Tópica</option><option>Oftálmica</option><option>Ótica</option></datalist>
+        <div class="ancho"><button type="button" class="btn chico sec" id="mas">+ Otro medicamento</button></div>`
+      : `<div class="ancho" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px">${EXAMENES.map(e => `<label class="check"><input type="checkbox" name="ex" value="${esc(e)}"> ${esc(e)}</label>`).join('')}</div>
+        <label class="ancho">Otros exámenes (separados por coma)<input name="otros"></label>
+        <label class="ancho">Laboratorio o destino<input name="destino" placeholder="Opcional"></label>`}
+      <label class="ancho">${receta ? 'Indicaciones generales' : 'Antecedentes / sospecha diagnóstica'}<textarea name="notas">${esc(notas)}</textarea></label>
+      <label>Peso del paciente (kg)<input type="number" name="peso" step="0.01" min="0" value="${esc(peso)}"></label>
+      <p class="ancho sutil">Al firmar, el documento queda con folio, tu firma y un código de verificación, y ya no se puede editar (solo anular).</p>
+      <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="firmar">Firmar y generar PDF</button></div>
+    </form>`, d => {
+    const f = d.querySelector('#f-doc');
+    const enlazar = () => d.querySelectorAll('.quitar-med').forEach(b => b.onclick = () => { if (d.querySelectorAll('.med').length > 1) b.closest('.med').remove(); });
+    d.querySelector('#mas')?.addEventListener('click', () => { d.querySelector('#meds').insertAdjacentHTML('beforeend', filaMedicamento()); enlazar(); });
+    enlazar();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const boton = d.querySelector('#firmar'); boton.disabled = true; boton.textContent = 'Firmando…';
+      try {
+        const v = datosForm(f);
+        const items = receta ? [...d.querySelectorAll('.med')].map(m => Object.fromEntries([...m.querySelectorAll('[data-k]')].map(i => [i.dataset.k, i.value.trim()]))).filter(i => i.medicamento) : undefined;
+        const examenes = receta ? undefined : [...f.querySelectorAll('[name=ex]:checked')].map(i => i.value).concat(String(v.otros || '').split(',').map(x => x.trim()).filter(Boolean));
+        if (receta && !items.length) throw new Error('Agrega al menos un medicamento');
+        if (!receta && !examenes.length) throw new Error('Marca al menos un examen');
+        const contenido = armarContenido({ tipo, clinica, paciente, tutor: paciente.tutor, firmante: yo, peso: v.peso, items, examenes, notas: v.notas, destino: v.destino });
+        const codigo = nuevoCodigo();
+        const base = { tipo, paciente_id: paciente.id, consulta_id, contenido, codigo, firma_img: yo.firma };
+        base.hash = await huella(base);
+        if (!db.demo) base.firmado_por = yo.id;
+        const doc = await db.crearDocumento(base);
+        avisar(`${receta ? 'Receta' : 'Orden'} N° ${doc.folio} firmada`);
+        d.close();
+        await descargarDocumento(doc);
+        history.replaceState(null, '', `#/paciente/${paciente.id}?t=documentos`); mostrar();
+        dialogoEnviar(doc);
+      } catch (err) { avisar(err.message, true); boton.disabled = false; boton.textContent = 'Firmar y generar PDF'; }
+    };
+  });
+}
+
+async function descargarDocumento(doc, boton) {
+  if (boton) { boton.disabled = true; }
+  try {
+    const pdf = await generarPDF(doc, clinica.logo);
+    pdf.save(nombreArchivo(doc));
+  } catch (e) { console.error(e); avisar('No se pudo generar el PDF: ' + e.message, true); }
+  finally { if (boton) boton.disabled = false; }
+}
+
+function dialogoEnviar(doc) {
+  const tutor = doc.contenido?.tutor || {};
+  dialogo(`<h2>Enviar ${doc.tipo === 'receta' ? 'receta' : 'orden'} N° ${doc.folio} por correo</h2><form class="grid" id="f-env">
+    <p class="ancho">${tutor.correo ? `Se enviará a <b>${esc(tutor.correo)}</b> (${esc(tutor.nombre)}).` : 'El tutor no tiene correo registrado.'}</p>
+    <label class="ancho">También enviar a (opcional, separados por coma)<input name="extra" placeholder="laboratorio@ejemplo.cl"></label>
+    ${db.demo ? '<p class="ancho sutil">En el modo prueba el envío se simula.</p>' : ''}
+    <div class="acciones"><button type="button" class="btn sec" data-cerrar>Ahora no</button><button class="btn" id="enviar">Enviar PDF</button></div></form>`, d => {
+    const f = d.querySelector('#f-env');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const extra = String(datosForm(f).extra || '').split(',').map(x => x.trim()).filter(Boolean);
+      if (!tutor.correo && !extra.length) return avisar('Escribe al menos un correo', true);
+      const b = d.querySelector('#enviar'); b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        const pdf = await generarPDF(doc, clinica.logo);
+        const base64 = pdf.output('datauristring').split(',')[1];
+        const r = await db.enviarDocumento(doc.id, base64, extra);
+        avisar('Enviado a ' + r.para.join(', ')); d.close(); mostrar();
+      } catch (err) { avisar('No se pudo enviar: ' + err.message, true); b.disabled = false; b.textContent = 'Enviar PDF'; }
+    };
   });
 }
 
