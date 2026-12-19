@@ -18,10 +18,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
       - name: Armar APK
         working-directory: movil
         run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           npm ci
           npm run android
           cd android && ./gradlew assembleDebug --no-daemon
