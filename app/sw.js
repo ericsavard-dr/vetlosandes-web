@@ -1,5 +1,5 @@
 // Guarda la app en el equipo para que abra rápido y sin señal. Los datos clínicos no se guardan aquí.
-const VERSION = 'clinica-v6';
+const VERSION = 'clinica-v7';
 const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'app.js', 'datos.js', 'documentos.js', 'local.js', 'diagramas.js', 'bianca.js', 'orientacion.js', 'vendedor.js', 'config.js', 'vendor/supabase.js', 'vendor/pdf.js', 'verificar.html', 'verificar.js',
   'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 
