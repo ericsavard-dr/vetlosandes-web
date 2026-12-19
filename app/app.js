@@ -340,7 +340,7 @@ function marco(activa) {
       <div class="marca"><img src="${esc(clinica.logo || 'iconos/icono-192.png')}" alt="">${esc(clinica.nombre)}</div>
       ${enlaces.map(([r, t]) => `<a href="#/${r}" class="${r === activa ? 'activo' : ''}">${ico(r)}<span>${t}</span></a>`).join('')}
       <div class="pie">${esc(yo.nombre)}${db.demo ? ' · <b>modo prueba</b>' : ''}<br>
-        <button class="btn chico sec" id="salir">${db.demo ? 'Salir del modo prueba' : 'Cerrar sesión'}</button></div>
+        ${!db.demo && sessionStorage.getItem('ver-clinica') ? '<button class="btn chico sec" id="ir-vendedor">Panel del vendedor</button> ' : ''}<button class="btn chico sec" id="salir">${db.demo ? 'Salir del modo prueba' : 'Cerrar sesión'}</button></div>
     </nav><main id="vista"></main></div>${db.demo ? '' : '<button id="estado-sync" class="estado-sync"></button>'}`;
   document.getElementById('salir').onclick = async () => {
     if (db.demo) { localStorage.removeItem('vetlosandes-modo'); location.reload(); return; }
@@ -349,6 +349,8 @@ function marco(activa) {
     db.cerrar(); indexedDB.deleteDatabase('app-vet-' + yo.id); localStorage.removeItem('app-vet-usuario');
     await sb.auth.signOut().catch(() => {}); location.reload();
   };
+  const irV = document.getElementById('ir-vendedor');
+  if (irV) irV.onclick = () => { sessionStorage.removeItem('ver-clinica'); location.hash = ''; location.reload(); };
   const est = document.getElementById('estado-sync');
   if (est) { est.onclick = () => db.sincronizar(); db.estado().then(pintarEstado); }
   return document.getElementById('vista');
@@ -1059,6 +1061,7 @@ async function vistaClinica(el) {
   let logo = clinica.logo;
   const campo = (n, t, tipo = 'text') => `<label>${t}<input name="${n}" type="${tipo}" value="${esc(clinica[n])}"${admin ? '' : ' disabled'}></label>`;
   el.innerHTML = `<h1>Clínica</h1>
+    <div class="solo-movil fila" style="margin-bottom:12px">${document.getElementById('ir-vendedor') ? '<button class="btn chico sec" data-pulsar="ir-vendedor">Panel del vendedor</button>' : ''}<button class="btn chico sec" data-pulsar="salir">${db.demo ? 'Salir del modo prueba' : 'Cerrar sesión'}</button></div>
     <form class="grid tarjeta" id="f-cli">
       <div class="ancho fila"><img id="logo" src="${esc(logo || 'iconos/icono-192.png')}" alt="" style="height:72px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px">
         ${admin ? '<label class="btn sec chico" style="flex-direction:row">Cambiar logo<input type="file" accept="image/*" id="subir-logo" hidden></label>' : ''}
@@ -1068,6 +1071,7 @@ async function vistaClinica(el) {
       <label>Duración de cada cita (min)<input name="minutos_cita" type="number" min="5" max="240" step="5" value="${clinica.minutos_cita}"${admin ? '' : ' disabled'}></label>
       ${admin ? '<div class="acciones"><button class="btn">Guardar</button></div>' : '<p class="ancho sutil">Solo el administrador puede cambiar estos datos.</p>'}
     </form>`;
+  el.querySelectorAll('[data-pulsar]').forEach(b => b.onclick = () => document.getElementById(b.dataset.pulsar)?.click());
   el.querySelector('#subir-logo')?.addEventListener('change', async e => {
     const a = e.target.files[0]; if (!a) return;
     logo = await imagenAchicada(a, 500, 300); el.querySelector('#logo').src = logo;

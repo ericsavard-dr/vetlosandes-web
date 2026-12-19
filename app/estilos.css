@@ -292,3 +292,5 @@ ul.seguro{padding-left:20px}ul.seguro li{margin:5px 0}
 .semana section.cerrado,.mes-dia.cerrado{background:repeating-linear-gradient(135deg,#fff 0 10px,#faf6f0 10px 20px)}
 .semana section .cerrado-tag{align-self:flex-start}
 @media (max-width:700px){.mes-dia .cerrado-tag{font-size:9px;padding:0 3px}}
+.solo-movil{display:none}
+@media (max-width:760px){.solo-movil{display:flex}}
