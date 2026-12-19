@@ -1,0 +1,50 @@
+{
+  "name": "app-veterinaria",
+  "productName": "Savetia",
+  "version": "0.1.0",
+  "description": "Savetia para computador: agenda, fichas clínicas, recetas y portal del tutor.",
+  "author": "Veterinaria Los Andes",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "copiar": "node copiar-app.js",
+    "iniciar": "npm run copiar && electron .",
+    "windows": "npm run copiar && electron-builder --win portable --x64",
+    "windows-instalador": "npm run copiar && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "cl.vetlosandes.appveterinaria",
+    "productName": "Savetia",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "!app/pruebas/**",
+      "!app/supabase/**",
+      "!app/LEEME.md"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icono.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Savetia",
+      "artifactName": "Savetia-Instalador-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Savetia-${version}-portable.exe"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+name: Programa para Windows
+on:
+  push:
+    branches: [claude/project-thread-xm7idw]
+    paths: ['app/**', 'escritorio/**', '.github/workflows/programa-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Armar instalador y versión portátil
+        working-directory: escritorio
+        shell: bash
+        run: |
+          npm ci
+          npm run copiar
+          npx electron-builder --win nsis portable --x64 -c.win.signAndEditExecutable=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Savetia-Windows
+          path: |
+            escritorio/dist/*.exe
+          retention-days: 30

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificar documento</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<main style="max-width:720px;margin:0 auto">
+  <h1>Verificar receta u orden</h1>
+  <form id="f" class="fila" style="margin-bottom:16px">
+    <input name="c" id="c" placeholder="Código de verificación (10 caracteres)" style="flex:1;text-transform:uppercase" required>
+    <button class="btn">Verificar</button>
+  </form>
+  <div id="r"></div>
+</main>
+<div id="aviso"></div>
+<script type="module" src="verificar.js"></script>
+</body>
+</html>
