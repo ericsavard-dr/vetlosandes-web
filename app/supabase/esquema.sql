@@ -589,3 +589,10 @@ drop trigger if exists marcar_actualizado on public.bloqueos;
 create trigger marcar_actualizado before insert or update on public.bloqueos for each row execute function public.marcar_actualizado();
 drop trigger if exists anotar_borrado on public.bloqueos;
 create trigger anotar_borrado after delete on public.bloqueos for each row execute function public.anotar_borrado();
+
+-- Permisos explícitos para la app (por si el proyecto no los da solo). Lo que cada usuario ve lo limitan las políticas RLS de arriba.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.clinicas, public.perfiles, public.invitaciones, public.tutores, public.pacientes,
+  public.citas, public.consultas, public.vacunas, public.documentos to authenticated;
+grant select on public.borrados to authenticated;
+grant usage on all sequences in schema public to authenticated;
