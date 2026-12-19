@@ -1,4 +1,4 @@
-// App Veterinaria para computador (Windows, Mac, Linux).
+// Savetia para computador (Windows, Mac, Linux).
 // Abre la misma app web desde los archivos del programa, sin depender de ningún sitio web.
 // Seguridad: sin acceso de la página a Node, contexto aislado, sandbox, y solo se abren en el navegador los enlaces externos.
 const { app, BrowserWindow, protocol, net, shell, session } = require('electron');
@@ -13,7 +13,7 @@ const EXTERNOS = /^(https:\/\/(wa\.me|api\.whatsapp\.com|www\.google\.com\/maps)
 
 function ventana() {
   const w = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 360, minHeight: 560, title: 'App Veterinaria', backgroundColor: '#fdfcfa',
+    width: 1280, height: 820, minWidth: 360, minHeight: 560, title: 'Savetia', backgroundColor: '#fdfcfa',
     icon: path.join(RAIZ, 'iconos', 'icono-512.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: true }
   });

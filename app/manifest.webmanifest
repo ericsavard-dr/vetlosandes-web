@@ -1,6 +1,6 @@
 {
-  "name": "App Veterinaria",
-  "short_name": "App Vet",
+  "name": "Savetia",
+  "short_name": "Savetia",
   "description": "Fichas clínicas, agenda, recetas y recordatorios para clínicas veterinarias",
   "id": "./",
   "start_url": "./#/agenda",

@@ -1,4 +1,4 @@
-# App Veterinaria para computador
+# Savetia para computador
 
 Programa de escritorio que abre la app desde sus propios archivos, sin depender de ningún sitio web.
 
