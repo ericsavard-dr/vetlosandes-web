@@ -19,7 +19,12 @@ a{color:var(--azul-2)}
 .marco{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
 nav.menu{background:var(--agua);color:var(--agua-tinta);border-right:1px solid var(--agua-2);padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
 nav.menu .marca{display:flex;align-items:center;gap:10px;font-weight:700;margin:0 6px 18px}
-nav.menu .marca img{width:38px;height:38px;border-radius:9px;background:#fff}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;color:inherit}
+nav.menu .marca{margin:0 0 14px;padding:4px 6px}
+.logo-clinica{width:40px;height:40px;flex:none;border-radius:9px;background:#fff;object-fit:contain}
+.logo-clinica.sin-logo{display:grid;place-items:center;border:1.5px dashed #b9b4c9;color:#9a95aa;font-size:9px;font-weight:600;text-align:center;line-height:1.1}
+.logo-clinica.grande{width:180px;height:96px;font-size:13px;border-radius:12px}
+.barra-movil{display:none}
 nav.menu a{color:var(--agua-tinta);text-decoration:none;padding:10px 12px;border-radius:10px;display:flex;gap:10px;align-items:center}
 nav.menu a:hover{background:var(--agua-2)}
 nav.menu a.activo{background:var(--lila-2);color:var(--azul);font-weight:600}
@@ -30,6 +35,8 @@ main{padding:24px clamp(14px,3vw,36px) 40px;max-width:1100px;width:100%}
   .marco{grid-template-columns:1fr}
   nav.menu{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:20}
   nav.menu .marca,nav.menu .pie{display:none}
+  .barra-movil{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--agua);border-bottom:1px solid var(--agua-2);position:sticky;top:0;z-index:15}
+  .barra-movil .marca{font-size:14px;color:var(--agua-tinta)}
   nav.menu a{flex-direction:column;gap:2px;font-size:11px;padding:6px 8px}
   main{padding-bottom:calc(var(--nav) + 30px)}
 }
@@ -101,6 +108,7 @@ dialog h2{margin-top:0}
 .login{min-height:100vh;display:grid;place-items:center;padding:20px}
 .login .tarjeta{width:min(380px,100%);padding:28px}
 .login img{width:86px;display:block;margin:0 auto 10px}
+.login img.logo-savia{width:150px;margin-bottom:6px}
 .login h1{text-align:center;font-size:20px}
 .login form{display:grid;gap:12px}
 
@@ -255,6 +263,7 @@ ul.seguro{padding-left:20px}ul.seguro li{margin:5px 0}
 .vendedor{max-width:1240px;margin:0 auto;padding:22px clamp(14px,3vw,34px) 50px}
 .v-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .v-cab h1{margin:2px 0 0}
+.v-clinica{display:flex;gap:10px;align-items:center}
 .v-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media(max-width:700px){.v-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.v-kpi b{font-size:22px}}
 .v-kpi{background:#fff;border:1px solid var(--borde);border-radius:var(--radio);padding:12px 14px;display:flex;flex-direction:column;gap:2px}

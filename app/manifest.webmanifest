@@ -1,6 +1,6 @@
 {
-  "name": "Savetia",
-  "short_name": "Savetia",
+  "name": "SaVia",
+  "short_name": "SaVia",
   "description": "Fichas clínicas, agenda, recetas y recordatorios para clínicas veterinarias",
   "id": "./",
   "start_url": "./#/agenda",

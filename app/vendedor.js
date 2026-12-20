@@ -16,6 +16,9 @@ function salud(c) {
   return ['inactiva', 'Sin uso'];
 }
 
+// Logo que sube cada clínica (en blanco hasta que su administrador lo suba).
+const logoDe = c => c.logo ? `<img class="logo-clinica" src="${esc(c.logo)}" alt="">` : '<span class="logo-clinica sin-logo">Sin logo</span>';
+
 function barras(valores, color = 'var(--calipso)') {
   const max = Math.max(1, ...valores);
   return `<span class="mini-barras" aria-label="Consultas por mes: ${valores.join(', ')}">${valores.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%;background:${color}" title="${v}"></i>`).join('')}</span>`;
@@ -63,15 +66,16 @@ export async function abrirPanelVendedor($app, opciones) {
         <div class="tarjeta v-alertas"><h2>Para hacer</h2>
           ${[...cl.filter(c => salud(c)[0] === 'inactiva').map(c => `<p><span class="chip cancelada">Sin uso</span> <b>${esc(c.nombre)}</b> no registra actividad hace ${dias(c.ultima_actividad) === Infinity ? 'mucho' : dias(c.ultima_actividad) + ' días'}. Llámalos para ayudarlos a partir.</p>`),
              ...porVencer.map(c => `<p><span class="chip web">Plan</span> <b>${esc(c.nombre)}</b>: su plan ${esc(c.plan)} ${new Date(c.plan_hasta) < Date.now() ? 'venció' : 'vence'} el ${fecha(c.plan_hasta)}.</p>`),
+             ...cl.filter(c => !c.logo && salud(c)[0] !== 'inactiva').map(c => `<p><span class="chip">Logo</span> <b>${esc(c.nombre)}</b> aún no sube su logo: su administrador lo hace en Clínica.</p>`),
              ...cl.filter(c => c.plan === 'Prueba' && salud(c)[0] === 'activa').map(c => `<p><span class="chip confirmada">Oportunidad</span> <b>${esc(c.nombre)}</b> usa la app en prueba: ofrécele un plan.</p>`)]
-            .slice(0, 6).join('') || '<p class="sutil">Todo en orden.</p>'}</div>
+            .slice(0, 7).join('') || '<p class="sutil">Todo en orden.</p>'}</div>
       </section>
       <div class="cabecera" style="margin-top:18px"><h2 style="margin:0">Clínicas (${lista.length})</h2>
         <div class="fila"><input type="search" id="v-buscar" style="width:min(260px,100%)" placeholder="Buscar clínica, ciudad o plan" value="${esc(filtro)}">
         <select id="v-orden" style="width:auto">${[['actividad', 'Actividad reciente'], ['uso', 'Más uso'], ['nuevas', 'Más nuevas'], ['nombre', 'Nombre']].map(([k, t]) => `<option value="${k}"${k === orden ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="v-tabla"><table class="stack"><thead><tr><th>Clínica</th><th>Plan</th><th>Uso</th><th>Equipo</th><th>Pacientes</th><th>Consultas 30 d</th><th>Citas 30 d</th><th>Documentos 30 d</th><th>Portal</th><th>Últimos 6 meses</th><th>Última actividad</th></tr></thead>
         <tbody>${lista.map(c => { const [k, t] = salud(c); return `<tr>
-          <td data-l="Clínica"><b>${esc(c.nombre)}</b><br><span class="sutil">${esc(c.ciudad || '')}${c.ciudad ? ' · ' : ''}desde ${fecha(c.creado)}</span></td>
+          <td data-l="Clínica"><div class="v-clinica">${logoDe(c)}<span><b>${esc(c.nombre)}</b><br><span class="sutil">${esc(c.ciudad || '')}${c.ciudad ? ' · ' : ''}desde ${fecha(c.creado)}</span></span></div></td>
           <td data-l="Plan"><button class="btn chico sec" data-plan="${esc(c.id)}">${esc(c.plan || 'Prueba')}</button>${c.plan_hasta ? `<br><span class="sutil">hasta ${fecha(c.plan_hasta)}</span>` : ''}</td>
           <td data-l="Uso"><span class="salud ${k}">${t}</span></td>
           <td data-l="Equipo">${num(c.usuarios)} <span class="sutil">(${num(c.veterinarios)} vet.)</span></td>

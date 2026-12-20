@@ -158,7 +158,7 @@ async function entrar(usuario) {
     equipo = await db.perfiles(); yo = equipo.find(p => p.id === usuario.id);
   }
   if (!yo || !yo.activo) {
-    $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
+    $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
       <h1>Cuenta sin acceso</h1><p>Tu cuenta (${esc(usuario.email || '')}) no está activa en la clínica. Pide al administrador que la active en Equipo.</p>
       <button class="btn sec" id="salir">Cerrar sesión</button></div></div>`;
     document.getElementById('salir').onclick = () => sb.auth.signOut();
@@ -187,7 +187,7 @@ function pintarEstado(e) {
 }
 
 function pantallaCrearClinica(usuario) {
-  $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
+  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
     <h1>Registra tu clínica</h1>
     <p class="sutil">Tu cuenta (${esc(usuario.email)}) aún no pertenece a ninguna clínica. Si te invitaron, pide que usen este mismo correo. Si no, crea la tuya: quedarás como administrador.</p>
     <p class="sutil"><b>¿Eres tutor de una mascota?</b> Pide a tu veterinaria que registre este correo en la ficha de tu mascota y vuelve a entrar para ver su historial.</p>
@@ -215,8 +215,7 @@ function entrarDemo() {
 }
 
 function pantallaSinConfigurar() {
-  $app.innerHTML = `<div class="login"><div class="tarjeta ancha"><img src="iconos/icono-192.png" alt="">
-    <h1>${esc(PRODUCTO)}</h1>
+  $app.innerHTML = `<div class="login"><div class="tarjeta ancha"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
     <p class="sutil" style="text-align:center">Prueba la app con datos de ejemplo que quedan solo en este equipo. Elige cómo quieres verla:</p>
     <div class="versiones">
       <button class="version" id="demo"><b>Clínica veterinaria</b><span>Administrador, veterinario o recepción: agenda, fichas, recetas y equipo.</span></button>
@@ -255,8 +254,7 @@ function dialogoInstalar() {
 }
 
 function pantallaLogin(mensaje = '') {
-  $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
-    <h1>${esc(PRODUCTO)}</h1>
+  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
     <form id="f-login">
       <label id="l-nombre" hidden>Tu nombre<input name="nombre" autocomplete="name"></label>
       <label>Correo<input name="correo" type="email" autocomplete="username" required></label>
@@ -302,7 +300,7 @@ function pantallaLogin(mensaje = '') {
 }
 
 function pantallaNuevaClave() {
-  $app.innerHTML = `<div class="login"><div class="tarjeta"><img src="iconos/icono-192.png" alt="">
+  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
     <h1>Crea tu contraseña</h1>
     <form id="f-clave">
       <label>Tu nombre<input name="nombre" autocomplete="name"></label>
@@ -333,15 +331,20 @@ function ruta() {
   const [nombre, id] = camino.split('/');
   return { nombre: RUTAS[nombre] ? nombre : 'agenda', id, params: new URLSearchParams(qs || '') };
 }
+// Logo de la clínica: lo sube su administrador en Clínica. Sin logo se muestra un espacio en blanco.
+// El logo de SaVia se usa solo en las pantallas de inicio.
+function logoClinica(logo, tam = '') {
+  return logo ? `<img class="logo-clinica ${tam}" src="${esc(logo)}" alt="Logo de la clínica">` : `<span class="logo-clinica sin-logo ${tam}">Tu logo</span>`;
+}
 function marco(activa) {
   const enlaces = [['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo'], ['clinica', 'Clínica']];
   $app.innerHTML = `<div class="marco">
     <nav class="menu">
-      <div class="marca"><img src="${esc(clinica.logo || 'iconos/icono-192.png')}" alt="">${esc(clinica.nombre)}</div>
+      <a class="marca" href="#/clinica" title="Logo y datos de la clínica">${logoClinica(clinica.logo)}<span>${esc(clinica.nombre)}</span></a>
       ${enlaces.map(([r, t]) => `<a href="#/${r}" class="${r === activa ? 'activo' : ''}">${ico(r)}<span>${t}</span></a>`).join('')}
       <div class="pie">${esc(yo.nombre)}${db.demo ? ' · <b>modo prueba</b>' : ''}<br>
         ${!db.demo && sessionStorage.getItem('ver-clinica') ? '<button class="btn chico sec" id="ir-vendedor">Panel del vendedor</button> ' : ''}<button class="btn chico sec" id="salir">${db.demo ? 'Salir del modo prueba' : 'Cerrar sesión'}</button></div>
-    </nav><main id="vista"></main></div>${db.demo ? '' : '<button id="estado-sync" class="estado-sync"></button>'}`;
+    </nav><header class="barra-movil"><a class="marca" href="#/clinica">${logoClinica(clinica.logo)}<span>${esc(clinica.nombre)}</span></a></header><main id="vista"></main></div>${db.demo ? '' : '<button id="estado-sync" class="estado-sync"></button>'}`;
   document.getElementById('salir').onclick = async () => {
     if (db.demo) { localStorage.removeItem('vetlosandes-modo'); location.reload(); return; }
     const pend = await db.pendientes();
@@ -1063,8 +1066,8 @@ async function vistaClinica(el) {
   el.innerHTML = `<h1>Clínica</h1>
     <div class="solo-movil fila" style="margin-bottom:12px">${document.getElementById('ir-vendedor') ? '<button class="btn chico sec" data-pulsar="ir-vendedor">Panel del vendedor</button>' : ''}<button class="btn chico sec" data-pulsar="salir">${db.demo ? 'Salir del modo prueba' : 'Cerrar sesión'}</button></div>
     <form class="grid tarjeta" id="f-cli">
-      <div class="ancho fila"><img id="logo" src="${esc(logo || 'iconos/icono-192.png')}" alt="" style="height:72px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px">
-        ${admin ? '<label class="btn sec chico" style="flex-direction:row">Cambiar logo<input type="file" accept="image/*" id="subir-logo" hidden></label>' : ''}
+      <div class="ancho fila"><span id="logo-caja">${logoClinica(logo, 'grande')}</span>
+        ${admin ? `<label class="btn sec chico" style="flex-direction:row">${logo ? 'Cambiar logo' : 'Subir logo'}<input type="file" accept="image/*" id="subir-logo" hidden></label>` : ''}
         <span class="sutil">Aparece en la app, en las recetas y en las órdenes.</span></div>
       ${campo('nombre', 'Nombre')}${campo('rut', 'RUT')}${campo('direccion', 'Dirección')}${campo('ciudad', 'Ciudad')}
       ${campo('telefono', 'Teléfono', 'tel')}${campo('correo', 'Correo de contacto', 'email')}${campo('sitio_web', 'Sitio web', 'url')}
@@ -1074,7 +1077,7 @@ async function vistaClinica(el) {
   el.querySelectorAll('[data-pulsar]').forEach(b => b.onclick = () => document.getElementById(b.dataset.pulsar)?.click());
   el.querySelector('#subir-logo')?.addEventListener('change', async e => {
     const a = e.target.files[0]; if (!a) return;
-    logo = await imagenAchicada(a, 500, 300); el.querySelector('#logo').src = logo;
+    logo = await imagenAchicada(a, 500, 300); el.querySelector('#logo-caja').innerHTML = logoClinica(logo, 'grande');
   });
   const f = el.querySelector('#f-cli');
   f.onsubmit = async e => {

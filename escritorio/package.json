@@ -1,8 +1,8 @@
 {
   "name": "app-veterinaria",
-  "productName": "Savetia",
+  "productName": "SaVia",
   "version": "0.1.0",
-  "description": "Savetia para computador: agenda, fichas clínicas, recetas y portal del tutor.",
+  "description": "SaVia para computador: agenda, fichas clínicas, recetas y portal del tutor.",
   "author": "Veterinaria Los Andes",
   "main": "main.js",
   "private": true,
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "cl.vetlosandes.appveterinaria",
-    "productName": "Savetia",
+    "productName": "SaVia",
     "directories": {
       "output": "dist"
     },
@@ -40,11 +40,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Savetia",
-      "artifactName": "Savetia-Instalador-${version}.exe"
+      "shortcutName": "SaVia",
+      "artifactName": "SaVia-Instalador-${version}.exe"
     },
     "portable": {
-      "artifactName": "Savetia-${version}-portable.exe"
+      "artifactName": "SaVia-${version}-portable.exe"
     }
   }
 }

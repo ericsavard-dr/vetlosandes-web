@@ -251,21 +251,23 @@ export function metricasDemo() {
   const n = k => (bd[k] || []).length, hace = d => new Date(Date.now() - d * 864e5).toISOString();
   const en = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
   const desde = Date.now() - 30 * 864e5, cuenta = (k, campo) => (bd[k] || []).filter(x => new Date(x[campo]) >= desde && new Date(x[campo]) <= Date.now()).length;
-  const propia = { id: 'demo-los-andes', nombre: bd.clinicas?.[0]?.nombre || 'Veterinaria Los Andes', ciudad: 'Los Andes', creado: hace(40), plan: 'Profesional', plan_hasta: en(200),
+  // Logos de ejemplo (algunas clínicas aún no suben el suyo: se ven en blanco).
+  const logo = (txt, a, b) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="80" height="80" rx="18" fill="url(#g)"/><text x="40" y="51" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">${txt}</text></svg>`);
+  const propia = { id: 'demo-los-andes', nombre: bd.clinicas?.[0]?.nombre || 'Veterinaria Los Andes', ciudad: 'Los Andes', logo: bd.clinicas?.[0]?.logo || null, creado: hace(40), plan: 'Profesional', plan_hasta: en(200),
     usuarios: n('perfiles'), veterinarios: (bd.perfiles || []).filter(p => p.agenda_nombre).length, tutores: n('tutores'), tutores_portal: 1, pacientes: n('pacientes'),
     consultas_30: cuenta('consultas', 'fecha'), citas_30: cuenta('citas', 'inicio'), citas_web_30: (bd.citas || []).filter(c => c.origen === 'web' && new Date(c.inicio) >= desde && new Date(c.inicio) <= Date.now()).length,
     documentos_30: (bd.documentos || []).filter(d => d.folio != null).length, ultima_actividad: hace(0), consultas_mes: [0, 0, 0, 0, 1, Math.max(1, cuenta('consultas', 'fecha'))] };
-  const c = (nombre, ciudad, creado, plan, hasta, usuarios, vets, tutores, portal, pacientes, cons, citas, web, docs, ult, mes) =>
-    ({ id: 'demo-' + nombre.toLowerCase().replace(/\W+/g, '-'), nombre, ciudad, creado: hace(creado), plan, plan_hasta: hasta == null ? null : en(hasta), usuarios, veterinarios: vets, tutores, tutores_portal: portal,
+  const c = (logo, nombre, ciudad, creado, plan, hasta, usuarios, vets, tutores, portal, pacientes, cons, citas, web, docs, ult, mes) =>
+    ({ id: 'demo-' + nombre.toLowerCase().replace(/\W+/g, '-'), logo, nombre, ciudad, creado: hace(creado), plan, plan_hasta: hasta == null ? null : en(hasta), usuarios, veterinarios: vets, tutores, tutores_portal: portal,
       pacientes, consultas_30: cons, citas_30: citas, citas_web_30: web, documentos_30: docs, ultima_actividad: ult == null ? null : hace(ult), consultas_mes: mes });
   return {
     generado: new Date().toISOString(), bianca_30: 412,
     clinicas: [propia,
-      c('Clínica Veterinaria Patitas', 'Viña del Mar', 150, 'Profesional', 120, 6, 4, 512, 188, 701, 268, 301, 122, 143, 0, [180, 205, 231, 244, 259, 268]),
-      c('Hospital Veterinario Costa', 'Valparaíso', 210, 'Clínica plus', 9, 14, 9, 1320, 402, 1804, 611, 689, 240, 377, 0, [498, 530, 566, 590, 602, 611]),
-      c('VetSur', 'Concepción', 95, 'Básico', 60, 3, 2, 210, 41, 266, 88, 97, 12, 40, 2, [0, 22, 51, 70, 81, 88]),
-      c('Centro Veterinario Andino', 'San Felipe', 18, 'Prueba', 12, 2, 2, 48, 6, 55, 31, 36, 8, 14, 1, [0, 0, 0, 0, 9, 31]),
-      c('Mascotas Felices', 'Rancagua', 120, 'Básico', 30, 2, 1, 95, 9, 120, 7, 10, 0, 2, 19, [40, 36, 30, 21, 12, 7]),
-      c('Huellitas Vet', 'La Serena', 45, 'Prueba', -5, 1, 1, 6, 0, 6, 0, 0, 0, 0, 41, [0, 0, 0, 3, 0, 0])]
+      c(logo('CP', '#2bb3ab', '#1a8f8a'), 'Clínica Veterinaria Patitas', 'Viña del Mar', 150, 'Profesional', 120, 6, 4, 512, 188, 701, 268, 301, 122, 143, 0, [180, 205, 231, 244, 259, 268]),
+      c(logo('HC', '#3a7bd5', '#1f4e9c'), 'Hospital Veterinario Costa', 'Valparaíso', 210, 'Clínica plus', 9, 14, 9, 1320, 402, 1804, 611, 689, 240, 377, 0, [498, 530, 566, 590, 602, 611]),
+      c(logo('VS', '#7a64d6', '#5b48b0'), 'VetSur', 'Concepción', 95, 'Básico', 60, 3, 2, 210, 41, 266, 88, 97, 12, 40, 2, [0, 22, 51, 70, 81, 88]),
+      c(null, 'Centro Veterinario Andino', 'San Felipe', 18, 'Prueba', 12, 2, 2, 48, 6, 55, 31, 36, 8, 14, 1, [0, 0, 0, 0, 9, 31]),
+      c(logo('MF', '#f08a5d', '#c8553d'), 'Mascotas Felices', 'Rancagua', 120, 'Básico', 30, 2, 1, 95, 9, 120, 7, 10, 0, 2, 19, [40, 36, 30, 21, 12, 7]),
+      c(null, 'Huellitas Vet', 'La Serena', 45, 'Prueba', -5, 1, 1, 6, 0, 6, 0, 0, 0, 0, 41, [0, 0, 0, 3, 0, 0])]
   };
 }

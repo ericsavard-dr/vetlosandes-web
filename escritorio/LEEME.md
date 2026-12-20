@@ -1,4 +1,4 @@
-# Savetia para computador
+# SaVia para computador
 
 Programa de escritorio que abre la app desde sus propios archivos, sin depender de ningún sitio web.
 

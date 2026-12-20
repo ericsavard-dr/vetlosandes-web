@@ -1,4 +1,4 @@
-# Savetia (nombre comercial por definir)
+# SaVia
 
 Software para clínicas veterinarias: **fichas clínicas**, **agenda**, **recetas y órdenes firmadas en PDF**, y **recordatorios 24 h antes**. Funciona en computador y teléfono, se instala como app y **cada clínica tiene sus datos aislados**. Veterinaria Los Andes es la primera clínica (piloto).
 

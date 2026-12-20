@@ -520,7 +520,7 @@ begin
   return jsonb_build_object(
     'generado', now(),
     'clinicas', (select coalesce(jsonb_agg(x order by x->>'creado'), '[]'::jsonb) from (
-      select jsonb_build_object('id', c.id, 'nombre', c.nombre, 'ciudad', c.ciudad, 'creado', c.creado, 'plan', c.plan, 'plan_hasta', c.plan_hasta,
+      select jsonb_build_object('id', c.id, 'nombre', c.nombre, 'ciudad', c.ciudad, 'logo', c.logo, 'creado', c.creado, 'plan', c.plan, 'plan_hasta', c.plan_hasta,
         'usuarios', (select count(*) from public.perfiles pf where pf.clinica_id = c.id and pf.activo),
         'veterinarios', (select count(*) from public.perfiles pf where pf.clinica_id = c.id and pf.activo and pf.agenda_nombre is not null),
         'tutores', (select count(*) from public.tutores t where t.clinica_id = c.id),
