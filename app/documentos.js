@@ -149,3 +149,79 @@ export async function generarPDF(doc, logo) {
 }
 
 export const nombreArchivo = d => `${d.tipo}-${d.folio ?? d.codigo}-${(d.contenido?.paciente?.nombre || 'paciente').replace(/[^\w-]+/g, '_')}.pdf`;
+
+// Carnet de vacunación: vacunas y antiparasitarios del paciente en un PDF para el tutor.
+// clinica: { nombre, direccion, ciudad, telefono, correo, logo }; vacunas: filas de la tabla vacunas; nombreVet(id) opcional.
+export async function generarCarnet({ clinica = {}, paciente, tutor = {}, vacunas = [], nombreVet = () => '' }) {
+  const { jsPDF } = await cargar();
+  const pdf = new jsPDF({ unit: 'mm', format: 'letter' });
+  const W = 215.9, H = 279.4, M = 16;
+  const morado = [74, 58, 150], calipso = [26, 143, 138], gris = [107, 103, 119], tinta = [22, 32, 43];
+  const fc = f => f ? new Date(f + 'T12:00').toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  let y = M, x0 = M;
+  if (clinica.logo) {
+    try { const p = pdf.getImageProperties(clinica.logo); const e = Math.min(36 / p.width, 22 / p.height);
+      pdf.addImage(clinica.logo, p.fileType || 'PNG', M, y, p.width * e, p.height * e); x0 = M + p.width * e + 6; } catch (e) { /* logo inválido */ }
+  }
+  pdf.setFont('helvetica', 'bold').setFontSize(14).setTextColor(...morado).text(clinica.nombre || '', x0, y + 6);
+  pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...gris);
+  [[clinica.direccion, clinica.ciudad].filter(Boolean).join(', '), [clinica.telefono, clinica.correo].filter(Boolean).join(' · ')]
+    .filter(Boolean).forEach((l, i) => pdf.text(l, x0, y + 12 + i * 4.5));
+  y += 28;
+  pdf.setFillColor(...calipso).roundedRect(M, y, W - 2 * M, 13, 3, 3, 'F');
+  pdf.setFont('helvetica', 'bold').setFontSize(15).setTextColor(255, 255, 255).text('CARNET DE VACUNACIÓN', W / 2, y + 8.6, { align: 'center' });
+  y += 19;
+
+  const caja = (titulo, filas, x, w) => {
+    pdf.setFillColor(244, 242, 250).roundedRect(x, y, w, 32, 2, 2, 'F');
+    pdf.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...gris).text(titulo, x + 4, y + 5.5);
+    filas.filter(([, v]) => v).slice(0, 5).forEach(([e, v], i) => {
+      pdf.setFont('helvetica', 'bold').setFontSize(9).setTextColor(...morado).text(e, x + 4, y + 11 + i * 4.6);
+      pdf.setFont('helvetica', 'normal').setTextColor(...tinta).text(pdf.splitTextToSize(String(v), w - 32)[0], x + 28, y + 11 + i * 4.6);
+    });
+  };
+  const mitad = (W - 2 * M - 6) / 2;
+  caja('PACIENTE', [['Nombre', paciente.nombre], ['Especie', [paciente.especie, paciente.raza].filter(Boolean).join(' · ')],
+    ['Sexo', paciente.sexo], ['Nacimiento', fc(paciente.nacimiento)], ['Microchip', paciente.chip]], M, mitad);
+  caja('TUTOR', [['Nombre', tutor.nombre], ['RUT', tutor.rut], ['Teléfono', tutor.telefono], ['Dirección', tutor.direccion]], M + mitad + 6, mitad);
+  y += 40;
+
+  const cols = [['Fecha', 24], ['Producto', 58], ['Lote', 26], ['Próxima dosis', 28], ['Aplicó', 0]];
+  cols[4][1] = W - 2 * M - cols.slice(0, 4).reduce((s, c) => s + c[1], 0);
+  const cabecera = () => {
+    pdf.setFillColor(...morado).rect(M, y, W - 2 * M, 8, 'F');
+    let x = M + 2; pdf.setFont('helvetica', 'bold').setFontSize(9).setTextColor(255, 255, 255);
+    cols.forEach(([t, w]) => { pdf.text(t, x, y + 5.4); x += w; }); y += 8;
+  };
+  const grupos = [['Vacunas', vacunas.filter(v => v.tipo === 'Vacuna')],
+    ['Antiparasitarios', vacunas.filter(v => /Antiparasitario/.test(v.tipo))], ['Otros', vacunas.filter(v => v.tipo === 'Otro')]];
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (!vacunas.length) { pdf.setFont('helvetica', 'italic').setFontSize(10).setTextColor(...gris).text('Sin vacunas ni antiparasitarios registrados.', M, y + 4); }
+  grupos.filter(([, l]) => l.length).forEach(([titulo, lista]) => {
+    if (y > H - 50) { pdf.addPage(); y = M; }
+    pdf.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...calipso).text(titulo, M, y + 4); y += 7;
+    cabecera();
+    [...lista].sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((v, i) => {
+      if (y > H - 30) { pdf.addPage(); y = M; cabecera(); }
+      if (i % 2) pdf.setFillColor(248, 247, 252).rect(M, y, W - 2 * M, 8, 'F');
+      const celdas = [fc(v.fecha), v.producto + (v.tipo !== 'Vacuna' && v.tipo !== 'Otro' ? ` (${v.tipo.replace('Antiparasitario ', '')})` : ''), v.lote || '', fc(v.proxima), nombreVet(v.veterinario_id) || ''];
+      let x = M + 2;
+      celdas.forEach((c, k) => {
+        const vencida = k === 3 && v.proxima && v.proxima < hoy;
+        pdf.setFont('helvetica', k === 1 ? 'bold' : 'normal').setFontSize(9).setTextColor(...(vencida ? [190, 60, 60] : tinta));
+        pdf.text(pdf.splitTextToSize(String(c), cols[k][1] - 3)[0] || '', x, y + 5.4); x += cols[k][1];
+      });
+      pdf.setDrawColor(230, 228, 238).setLineWidth(0.2).line(M, y + 8, W - M, y + 8); y += 8;
+    });
+    y += 6;
+  });
+  const n = pdf.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    pdf.setPage(i);
+    pdf.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...gris)
+      .text(`Emitido el ${new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })} con SaVia · Registro de ${clinica.nombre || 'la clínica'}. Las fechas en rojo indican dosis atrasadas.`, M, H - 10)
+      .text(`${i} / ${n}`, W - M, H - 10, { align: 'right' });
+  }
+  return pdf;
+}
+export const nombreCarnet = p => `carnet-vacunas-${(p.nombre || 'paciente').replace(/[^\w-]+/g, '_')}.pdf`;

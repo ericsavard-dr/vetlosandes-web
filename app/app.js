@@ -1,6 +1,6 @@
 import { createClient } from './vendor/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PRODUCTO } from './config.js';
-import { armarContenido, generarPDF, huella, nuevoCodigo, nombreArchivo, EXAMENES } from './documentos.js';
+import { armarContenido, generarPDF, generarCarnet, nombreCarnet, huella, nuevoCodigo, nombreArchivo, EXAMENES } from './documentos.js';
 import { demo, metricasDemo } from './datos.js';
 import { abrirPanelVendedor } from './vendedor.js';
 import { crearLocal } from './local.js';
@@ -824,12 +824,18 @@ async function vistaPaciente(el, r) {
         await intentar(() => db.anularDocumento(b.dataset.anu, motivo), 'Documento anulado'); mostrar();
       });
     } else if (k === 'vacunas') {
-      pest.innerHTML = `<button class="btn" id="nueva-v" style="margin-bottom:10px">+ Registrar</button><div class="lista">` + (vacunas.length ? vacunas.map(v => `
+      pest.innerHTML = `<div class="fila" style="margin-bottom:10px"><button class="btn" id="nueva-v">+ Registrar</button>${vacunas.length ? '<button class="btn sec" id="carnet">Carnet de vacunas (PDF)</button>' : ''}</div><div class="lista">` + (vacunas.length ? vacunas.map(v => `
         <button class="item" data-v="${v.id}" style="text-align:left;cursor:pointer"><span class="crece"><b>${esc(v.producto)} <span class="sutil">· ${esc(v.tipo)}</span></b>
           <span class="sutil">Aplicada ${esc(fechaCorta(v.fecha))}${v.lote ? ' · lote ' + esc(v.lote) : ''}</span></span>
           ${v.proxima ? `<span class="chip ${v.proxima < hoy ? 'vencida' : ''}">Próxima ${esc(fechaCorta(v.proxima))}</span>` : ''}</button>`).join('')
         : '<p class="vacio">Sin registros.</p>') + '</div>';
       pest.querySelector('#nueva-v').onclick = () => dialogoVacuna({ paciente_id: p.id });
+      pest.querySelector('#carnet')?.addEventListener('click', async e => {
+        e.target.disabled = true;
+        try { (await generarCarnet({ clinica, paciente: p, tutor: t || {}, vacunas, nombreVet })).save(nombreCarnet(p)); }
+        catch (err) { console.error(err); avisar('No se pudo generar el carnet: ' + err.message, true); }
+        e.target.disabled = false;
+      });
       pest.querySelectorAll('[data-v]').forEach(b => b.onclick = () => dialogoVacuna(vacunas.find(v => v.id === b.dataset.v)));
     } else {
       pest.innerHTML = '<div class="lista">' + (citas.length ? citas.map(c => `<button class="item" data-ci="${c.id}" style="text-align:left;cursor:pointer">
@@ -1255,7 +1261,8 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos 
         ${p.alergias ? `<p style="margin:10px 0 0"><span class="chip cancelada">Alergias</span> ${esc(p.alergias)}</p>` : ''}
         <div class="fila" style="margin-top:10px">${wa ? `<a class="btn chico wa" href="https://wa.me/${wa}" target="_blank" rel="noopener">Escribir a la clínica</a>` : ''}
           ${c.telefono ? `<a class="btn chico sec" href="tel:${esc(c.telefono.replace(/[^\d+]/g, ''))}">Llamar</a>` : ''}
-          ${c.sitio_web ? `<a class="btn chico sec" href="${esc(c.sitio_web)}" target="_blank" rel="noopener">Reservar hora</a>` : ''}</div></div>
+          ${c.sitio_web ? `<a class="btn chico sec" href="${esc(c.sitio_web)}" target="_blank" rel="noopener">Reservar hora</a>` : ''}
+          ${m.vacunas.length ? '<button class="btn chico sec" id="p-carnet">Carnet de vacunas</button>' : ''}</div></div>
       ${m.citas.length ? `<h2>Próximas citas</h2><div class="lista">${m.citas.map(ci => `<div class="item"><span class="hora">${horaDe(new Date(ci.inicio))}</span>
         <span class="crece"><b>${esc(mayus(fechaLarga(new Date(ci.inicio))))}</b><span>${esc(ci.veterinario)}${ci.motivo ? ' · ' + esc(ci.motivo) : ''}</span></span>
         <span class="chip ${ci.estado}">${ESTADOS[ci.estado]}</span></div>`).join('')}</div>` : ''}
@@ -1282,6 +1289,12 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos 
     marcar('.portal .tarjeta .fila', 'b-contacto'); marcar('.mascotas', 'b-mascotas'); marcar('.hito.doc', 'b-documentos'); marcar('.linea details.diagramas', 'b-mapa');
     $app.querySelectorAll('.portal > h2').forEach(h => { const t = h.textContent; h.id = /citas/i.test(t) ? 'b-citas' : /vacunas/i.test(t) ? 'b-vacunas' : /Historial/.test(t) ? 'b-historial' : ''; });
     $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { actual = Number(b.dataset.m); pintar(); });
+    document.getElementById('p-carnet')?.addEventListener('click', async e => {
+      e.target.disabled = true;
+      try { (await generarCarnet({ clinica: c, paciente: p, tutor: m.tutor || {}, vacunas: m.vacunas, nombreVet: id => m.vacunas.find(v => v.veterinario_id === id)?.veterinario || '' })).save(nombreCarnet(p)); }
+      catch (err) { avisar('No se pudo generar el carnet', true); }
+      e.target.disabled = false;
+    });
     $app.querySelectorAll('[data-doc]').forEach(b => b.onclick = async () => {
       const d = hitos[Number(b.dataset.doc)].d; b.disabled = true;
       try { (await generarPDF(d, c.logo)).save(nombreArchivo(d)); } catch (e) { avisar('No se pudo generar el PDF', true); }
