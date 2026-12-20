@@ -101,7 +101,10 @@ function semilla() {
       { id: uuid(), paciente_id: p3.id, fecha: a(-5, 16), veterinario_id: arl.id, motivo: 'Control anual', anamnesis: 'Sin novedades', examen: 'Normal', peso_kg: 41.2, temperatura: 38.6, diagnostico: 'Sano', tratamiento: '', indicaciones: 'Vacuna al día', proximo_control: null }
     ],
     vacunas: [
+      { id: uuid(), paciente_id: p1.id, tipo: 'Vacuna', producto: 'Óctuple', fecha: f(-715), proxima: f(-350), lote: 'Z881' },
       { id: uuid(), paciente_id: p1.id, tipo: 'Vacuna', producto: 'Óctuple', fecha: f(-350), proxima: f(1), lote: 'A123' },
+      { id: uuid(), paciente_id: p1.id, tipo: 'Vacuna', producto: 'Antirrábica', fecha: f(-340), proxima: f(25), lote: 'R552' },
+      { id: uuid(), paciente_id: p1.id, tipo: 'Antiparasitario externo', producto: 'Bravecto', fecha: f(-60), proxima: f(30) },
       { id: uuid(), paciente_id: p1.id, tipo: 'Antiparasitario interno', producto: 'Drontal Plus', fecha: f(-80), proxima: f(10) },
       { id: uuid(), paciente_id: p2.id, tipo: 'Vacuna', producto: 'Triple felina', fecha: f(-200), proxima: f(165) },
       { id: uuid(), paciente_id: p3.id, tipo: 'Vacuna', producto: 'Antirrábica', fecha: f(-370), proxima: f(-5) }
@@ -253,7 +256,8 @@ export function metricasDemo() {
   const desde = Date.now() - 30 * 864e5, cuenta = (k, campo) => (bd[k] || []).filter(x => new Date(x[campo]) >= desde && new Date(x[campo]) <= Date.now()).length;
   // Logos de ejemplo (algunas clínicas aún no suben el suyo: se ven en blanco).
   const logo = (txt, a, b) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="80" height="80" rx="18" fill="url(#g)"/><text x="40" y="51" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">${txt}</text></svg>`);
-  const propia = { id: 'demo-los-andes', nombre: bd.clinicas?.[0]?.nombre || 'Veterinaria Los Andes', ciudad: 'Los Andes', logo: bd.clinicas?.[0]?.logo || null, creado: hace(40), plan: 'Profesional', plan_hasta: en(200),
+  const cl0 = bd.clinicas?.[0] || {};
+  const propia = { id: 'demo-los-andes', nombre: cl0.nombre || 'Veterinaria Los Andes', ciudad: cl0.ciudad || 'Los Andes', logo: cl0.logo || null, telefono: cl0.telefono || '', correo: cl0.correo || '', direccion: cl0.direccion || '', creado: hace(40), plan: 'Profesional', plan_hasta: en(200),
     usuarios: n('perfiles'), veterinarios: (bd.perfiles || []).filter(p => p.agenda_nombre).length, tutores: n('tutores'), tutores_portal: 1, pacientes: n('pacientes'),
     consultas_30: cuenta('consultas', 'fecha'), citas_30: cuenta('citas', 'inicio'), citas_web_30: (bd.citas || []).filter(c => c.origen === 'web' && new Date(c.inicio) >= desde && new Date(c.inicio) <= Date.now()).length,
     documentos_30: (bd.documentos || []).filter(d => d.folio != null).length, ultima_actividad: hace(0), consultas_mes: [0, 0, 0, 0, 1, Math.max(1, cuenta('consultas', 'fecha'))] };

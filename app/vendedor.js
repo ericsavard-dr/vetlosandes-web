@@ -48,7 +48,7 @@ export async function abrirPanelVendedor($app, opciones) {
 
     $app.innerHTML = `<div class="vendedor">
       <header class="v-cab"><div class="crece"><span class="sutil">Panel del vendedor${opciones.demo ? ' · datos de ejemplo' : ''}</span><h1>Tus clínicas clientes</h1></div>
-        ${opciones.irClinica ? '<button class="btn sec" id="ir-clinica">Ir a mi clínica</button>' : ''}<button class="btn sec" id="salir">Salir</button></header>
+        <button class="btn sec" id="v-actualizar" title="Volver a cargar logos y datos de las clínicas">Actualizar</button>${opciones.irClinica ? '<button class="btn sec" id="ir-clinica">Ir a mi clínica</button>' : ''}<button class="btn sec" id="salir">Salir</button></header>
       <section class="v-kpis">
         ${[['Clínicas', num(cl.length), `${activas} activas esta semana`],
            ['Pagando', num(pagando.length), `$${num(ingreso)} al mes (referencial)`],
@@ -75,7 +75,7 @@ export async function abrirPanelVendedor($app, opciones) {
         <select id="v-orden" style="width:auto">${[['actividad', 'Actividad reciente'], ['uso', 'Más uso'], ['nuevas', 'Más nuevas'], ['nombre', 'Nombre']].map(([k, t]) => `<option value="${k}"${k === orden ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="v-tabla"><table class="stack"><thead><tr><th>Clínica</th><th>Plan</th><th>Uso</th><th>Equipo</th><th>Pacientes</th><th>Consultas 30 d</th><th>Citas 30 d</th><th>Documentos 30 d</th><th>Portal</th><th>Últimos 6 meses</th><th>Última actividad</th></tr></thead>
         <tbody>${lista.map(c => { const [k, t] = salud(c); return `<tr>
-          <td data-l="Clínica"><div class="v-clinica">${logoDe(c)}<span><b>${esc(c.nombre)}</b><br><span class="sutil">${esc(c.ciudad || '')}${c.ciudad ? ' · ' : ''}desde ${fecha(c.creado)}</span></span></div></td>
+          <td data-l="Clínica"><div class="v-clinica">${logoDe(c)}<span><b>${esc(c.nombre)}</b><br><span class="sutil">${esc(c.ciudad || '')}${c.ciudad ? ' · ' : ''}desde ${fecha(c.creado)}${c.telefono || c.correo ? '<br>' + esc([c.telefono, c.correo].filter(Boolean).join(' · ')) : ''}</span></span></div></td>
           <td data-l="Plan"><button class="btn chico sec" data-plan="${esc(c.id)}">${esc(c.plan || 'Prueba')}</button>${c.plan_hasta ? `<br><span class="sutil">hasta ${fecha(c.plan_hasta)}</span>` : ''}</td>
           <td data-l="Uso"><span class="salud ${k}">${t}</span></td>
           <td data-l="Equipo">${num(c.usuarios)} <span class="sutil">(${num(c.veterinarios)} vet.)</span></td>
@@ -88,12 +88,24 @@ export async function abrirPanelVendedor($app, opciones) {
       <p class="sutil" style="margin-top:14px">Este panel muestra solo cantidades y fechas. Las fichas, los tutores y los datos clínicos de cada clínica no son visibles para el vendedor.</p>
     </div>`;
     $app.querySelector('#salir').onclick = opciones.salir;
+    $app.querySelector('#v-actualizar').onclick = recargar;
     $app.querySelector('#ir-clinica')?.addEventListener('click', opciones.irClinica);
     const buscar = $app.querySelector('#v-buscar');
     buscar.oninput = () => { filtro = buscar.value; const pos = buscar.selectionStart; pintar(); const b = $app.querySelector('#v-buscar'); b.focus(); b.setSelectionRange(pos, pos); };
     $app.querySelector('#v-orden').onchange = e => { orden = e.target.value; pintar(); };
     $app.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => dialogoPlan(cl.find(c => c.id === b.dataset.plan)));
   };
+
+  // Vuelve a pedir los datos: logos, nombres y contactos son los que cada clínica tiene guardados ahora.
+  async function recargar() {
+    const b = $app.querySelector('#v-actualizar'); if (b) { b.disabled = true; b.textContent = 'Actualizando…'; }
+    try { m = await opciones.cargar(); } catch (e) { /* se mantiene lo último cargado */ }
+    pintar();
+  }
+  const alVolver = () => { if (document.visibilityState === 'visible' && $app.querySelector('.vendedor')) recargar(); };
+  document.addEventListener('visibilitychange', alVolver);
+  const auto = setInterval(() => { if (!$app.querySelector('.vendedor')) { clearInterval(auto); document.removeEventListener('visibilitychange', alVolver); return; }
+    if (!document.querySelector('dialog[open]') && document.activeElement?.id !== 'v-buscar') recargar(); }, 120000);
 
   function dialogoPlan(c) {
     const d = document.createElement('dialog');
