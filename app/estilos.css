@@ -303,3 +303,11 @@ ul.seguro{padding-left:20px}ul.seguro li{margin:5px 0}
 @media (max-width:700px){.mes-dia .cerrado-tag{font-size:9px;padding:0 3px}}
 .solo-movil{display:none}
 @media (max-width:760px){.solo-movil{display:flex}}
+
+/* Animación de inicio: el logo crece mientras las chispas recorren las órbitas; luego se abre la app. */
+#bienvenida{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(circle at 50% 40%,#ffffff 0,#f5f2fe 55%,#e9f6f3 100%);animation:bv-salir .6s ease 3s forwards}
+#bienvenida img{width:min(82vw,82vh,560px);animation:bv-crecer 2.6s cubic-bezier(.16,.84,.24,1) both}
+@keyframes bv-crecer{0%{transform:scale(.12) rotate(-8deg);opacity:0;filter:blur(6px)}30%{opacity:1;filter:blur(0)}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes bv-salir{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#bienvenida img{animation:none}#bienvenida{animation-delay:.8s}}

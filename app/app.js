@@ -21,6 +21,8 @@ function diagramasConsulta(c, especie) {
 }
 
 // ================= Utilidades =================
+// Quita la animación de inicio cuando termina (dura 3,6 s; con movimiento reducido, menos).
+setTimeout(() => document.getElementById('bienvenida')?.remove(), 4000);
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dos = n => String(n).padStart(2, '0');
