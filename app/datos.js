@@ -72,7 +72,8 @@ export function nube(sb) {
     async borrar(tabla, id) { ok(await sb.from(tabla).delete().eq('id', id)); },
     // Gestión (precios, inventario, caja): lectura y guardado genéricos.
     async filas(tabla) { return ok(await sb.from(tabla).select('*').limit(5000)); },
-    async guardarFila(tabla, fila) { return ok(await sb.from(tabla).upsert(fila).select().single()); }
+    async guardarFila(tabla, fila) { return ok(await sb.from(tabla).upsert(fila).select().single()); },
+    async auditoria(desde) { return ok(await sb.from('auditoria').select('*').gte('en', desde).order('en', { ascending: false }).limit(2000)); }
   };
 }
 
@@ -250,6 +251,35 @@ function clientesDeEjemplo(bd) {
   return { productos, peluqueria: pelu, solicitudes, presupuestos, campanas: [] };
 }
 
+// Administración de ejemplo: proveedores, una orden recibida y otra por recibir, y los turnos de esta semana.
+function adminDeEjemplo(bd) {
+  const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+  const a = dias => { const d = new Date(hoy); d.setDate(d.getDate() + dias); return d.toISOString(); };
+  const proveedores = [
+    { id: uuid(), nombre: 'Distribuidora VetSur', rut: '76.123.456-7', contacto: 'Paula Riquelme', telefono: '+56 9 8765 4321', correo: 'ventas@vetsur.example', condiciones: 'Pago a 30 días · despacho martes y viernes', activo: true, creado: a(-120) },
+    { id: uuid(), nombre: 'Laboratorio Andino', rut: '77.987.654-3', contacto: 'Jorge Muñoz', telefono: '+56 9 1234 9876', correo: 'pedidos@labandino.example', condiciones: 'Pedido mínimo $150.000', activo: true, creado: a(-100) },
+    { id: uuid(), nombre: 'Alimentos Mascota Feliz', telefono: '+56 9 5555 1111', condiciones: 'Contado', activo: true, creado: a(-60) }];
+  const P = n => (bd.productos || []).find(p => p.nombre === n);
+  const it = (n, cant, lote = '', venceDias = null) => { const p = P(n); return p && { id: uuid(), producto_id: p.id, nombre: p.nombre, cantidad: cant, costo: p.costo, lote, vence: venceDias ? a(venceDias).slice(0, 10) : '' }; };
+  const c1 = [it('Óctuple', 20, 'A123', 200), it('Antirrábica', 20, 'R552', 120)].filter(Boolean);
+  const c2 = [it('Royal Canin Gastrointestinal 2 kg', 6), it('Collar isabelino M', 10)].filter(Boolean);
+  const tot = l => l.reduce((s, i) => s + i.cantidad * i.costo, 0);
+  const compras = [
+    { id: uuid(), proveedor_id: proveedores[0].id, fecha: a(-80), estado: 'recibida', items: c1, total: tot(c1), factura: '45122', recibida_en: a(-80), creado: a(-82) },
+    { id: uuid(), proveedor_id: proveedores[2].id, fecha: a(-1), estado: 'enviada', items: c2, total: tot(c2), notas: 'Despachar antes del viernes', creado: a(-1) }];
+  const lunes = new Date(hoy); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7));
+  const turnos = [];
+  (bd.perfiles || []).forEach((p, k) => {
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(lunes); d.setDate(d.getDate() + i); const fecha = d.toISOString().slice(0, 10);
+      if (i === 5 && k % 2) continue;
+      const libre = (i + k) % 6 === 4;
+      turnos.push({ id: uuid(), perfil_id: p.id, fecha, tipo: libre ? 'Libre' : i === 5 ? 'Guardia' : 'Turno', inicio: libre ? null : i === 5 ? '10:00' : k % 2 ? '13:00' : '09:00', fin: libre ? null : i === 5 ? '14:00' : k % 2 ? '21:00' : '18:00', creado: a(-7) });
+    }
+  });
+  return { proveedores, compras, turnos };
+}
+
 // Un cierre de ejemplo: Navidad, toda la clínica.
 function bloqueosDeEjemplo() {
   const y = new Date().getFullYear();
@@ -262,14 +292,31 @@ export function demo() {
   if (!bd.productos) Object.assign(bd, gestionDeEjemplo(bd));
   if (!bd.hospitalizaciones) Object.assign(bd, hospitalDeEjemplo(bd));
   if (!bd.peluqueria) Object.assign(bd, clientesDeEjemplo(bd));
+  if (!bd.proveedores) Object.assign(bd, adminDeEjemplo(bd));
   const grabar = () => localStorage.setItem(CLAVE, JSON.stringify(bd));
   grabar();
   const copia = x => JSON.parse(JSON.stringify(x));
   const conTutor = p => ({ ...p, tutor: bd.tutores.find(t => t.id === p.tutor_id) || null });
+  // En modo prueba la auditoría se anota aquí mismo (en la nube la escriben los disparadores de la base).
+  const AUDITADAS = new Set(['clinicas', 'perfiles', 'tutores', 'pacientes', 'consultas', 'vacunas', 'citas', 'documentos', 'productos', 'movimientos', 'cuentas',
+    'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes', 'presupuestos', 'compras', 'proveedores', 'turnos']);
+  const auditar = (tabla, accion, fila, campos = null) => {
+    if (!AUDITADAS.has(tabla)) return;
+    bd.auditoria ||= [];
+    const res = tabla === 'cuentas' ? `Total $${fila.total} · pagado $${fila.pagado}` : tabla === 'compras' ? `Total $${fila.total} · ${fila.estado}` : String(fila.nombre || fila.titulo || fila.procedimiento || fila.examen || fila.motivo || fila.folio || fila.tipo || fila.id).slice(0, 120);
+    bd.auditoria.unshift({ id: Date.now() + Math.random(), en: new Date().toISOString(), usuario: bd.perfiles?.[0]?.id, tabla, fila_id: fila.id, accion, campos, resumen: res });
+    bd.auditoria.length = Math.min(bd.auditoria.length, 600);
+  };
   const guardar = (tabla, fila) => {
     fila = copia(fila);
-    if (fila.id && bd[tabla].some(x => x.id === fila.id)) { const i = bd[tabla].findIndex(x => x.id === fila.id); bd[tabla][i] = { ...bd[tabla][i], ...fila }; fila = bd[tabla][i]; }
-    else { fila.id = fila.id || uuid(); fila.creado = new Date().toISOString(); bd[tabla].push(fila); }
+    bd[tabla] ||= [];
+    if (fila.id && bd[tabla].some(x => x.id === fila.id)) {
+      const i = bd[tabla].findIndex(x => x.id === fila.id), antes = bd[tabla][i];
+      const campos = Object.keys(fila).filter(k => !['actualizado', 'creado', 'tutor', 'paciente'].includes(k) && JSON.stringify(fila[k]) !== JSON.stringify(antes[k])).sort();
+      bd[tabla][i] = { ...antes, ...fila }; fila = bd[tabla][i];
+      if (campos.length) auditar(tabla, 'cambiar', fila, campos);
+    }
+    else { fila.id = fila.id || uuid(); fila.creado = new Date().toISOString(); bd[tabla].push(fila); auditar(tabla, 'crear', fila); }
     grabar(); return copia(fila);
   };
   const contiene = (a, q) => String(a || '').toLowerCase().includes(q);
@@ -281,7 +328,7 @@ export function demo() {
   };
   return {
     demo: true,
-    reiniciar() { bd = semilla(); Object.assign(bd, gestionDeEjemplo(bd), hospitalDeEjemplo(bd)); Object.assign(bd, clientesDeEjemplo(bd)); grabar(); },
+    reiniciar() { bd = semilla(); Object.assign(bd, gestionDeEjemplo(bd), hospitalDeEjemplo(bd)); Object.assign(bd, clientesDeEjemplo(bd)); Object.assign(bd, adminDeEjemplo(bd)); grabar(); },
     async clinica() { return copia(bd.clinicas[0]); },
     guardarClinica: async c => guardar('clinicas', c),
     async citas(desde, hasta) {
@@ -333,7 +380,8 @@ export function demo() {
       guardar('documentos', { id, enviado_a: para, enviado_en: new Date().toISOString() });
       return { ok: true, para, simulado: true };
     },
-    async borrar(tabla, id) { bd[tabla] = (bd[tabla] || []).filter(x => x.id !== id); grabar(); },
+    async borrar(tabla, id) { const x = (bd[tabla] || []).find(y => y.id === id); if (x) auditar(tabla, 'borrar', x); bd[tabla] = (bd[tabla] || []).filter(y => y.id !== id); grabar(); },
+    async auditoria(desde) { return copia((bd.auditoria || []).filter(a => a.en >= desde)); },
     async filas(tabla) { return copia(bd[tabla] || []); },
     guardarFila: async (tabla, fila) => { bd[tabla] ||= []; return guardar(tabla, fila); },
     // Portal del tutor en modo prueba: mismo formato que la función mi_historial de la base.

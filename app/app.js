@@ -7,6 +7,7 @@ import { crearLocal } from './local.js';
 import { crearGestion, pesos } from './gestion.js';
 import { crearHospital } from './hospital.js';
 import { crearClientes, SERVICIOS_PORTAL, ESTADOS_PRES } from './clientes.js';
+import { crearAdmin } from './admin.js';
 import { montarBianca } from './bianca.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
 
@@ -92,7 +93,10 @@ const ICONOS = {
   panel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   hospital: '<path d="M3 20h18M5 20V8h14v12M9 4h6v4H9zM12 11v6M9 14h6"/>',
   peluqueria: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
-  clientes: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'
+  clientes: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  compras: '<path d="M3 4h2l2.4 11h11.2L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  turnos: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  auditoria: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
 
@@ -123,6 +127,9 @@ const hospital = crearHospital({ get db() { return db; }, get yo() { return yo; 
 const clientes = crearClientes({ get db() { return db; }, get yo() { return yo; }, get clinica() { return clinica; }, get equipo() { return equipo; },
   esc, dialogo, avisar, intentar, datosForm, fechaISO, fechaCorta, fechaHora, opciones, gestion, numeroWA, mostrar: () => mostrar(),
   agendarCita: (c, alGuardar) => dialogoCita(c, alGuardar), refrescar: () => refrescarDatos() });
+// Proveedores y compras, turnos del equipo y auditoría (admin.js).
+const admin = crearAdmin({ get db() { return db; }, get yo() { return yo; }, get clinica() { return clinica; }, get equipo() { return equipo; },
+  esc, dialogo, avisar, intentar, datosForm, fechaISO, fechaCorta, fechaHora, opciones, numeroWA, mostrar: () => mostrar() });
 const configurado = SUPABASE_URL && SUPABASE_ANON_KEY;
 const llegoDeInvitacion = /type=(invite|recovery)/.test(location.hash);
 
@@ -346,7 +353,8 @@ function pantallaNuevaClave() {
 const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaPaciente, recordatorios: vistaRecordatorios, equipo: vistaEquipo, clinica: vistaClinica,
   caja: (el, r) => gestion.vistaCaja(el, r), inventario: (el, r) => gestion.vistaInventario(el, r), panel: (el, r) => gestion.vistaPanel(el, r),
   hospital: (el, r) => hospital.vistaHospital(el, r),
-  peluqueria: (el, r) => clientes.vistaPeluqueria(el, r), clientes: (el, r) => clientes.vistaClientes(el, r) };
+  peluqueria: (el, r) => clientes.vistaPeluqueria(el, r), clientes: (el, r) => clientes.vistaClientes(el, r),
+  compras: (el, r) => admin.vistaCompras(el, r), turnos: (el, r) => admin.vistaTurnos(el, r), auditoria: (el, r) => admin.vistaAuditoria(el, r) };
 function arrancarRutas() {
   window.onhashchange = mostrar;
   if (!/^#\//.test(location.hash)) history.replaceState(null, '', '#/agenda');
@@ -363,8 +371,8 @@ function logoClinica(logo, tam = '') {
   return logo ? `<img class="logo-clinica ${tam}" src="${esc(logo)}" alt="Logo de la clínica">` : `<span class="logo-clinica sin-logo ${tam}">Tu logo</span>`;
 }
 function marco(activa) {
-  const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['hospital', 'Hospital'], ['peluqueria', 'Peluquería'], ['caja', 'Caja'], ['inventario', 'Inventario'], ['clientes', 'Clientes'],
-    ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo'], ['clinica', 'Clínica']];
+  const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['hospital', 'Hospital'], ['peluqueria', 'Peluquería'], ['caja', 'Caja'], ['inventario', 'Inventario'], ['compras', 'Compras'], ['clientes', 'Clientes'],
+    ['recordatorios', 'Recordatorios'], ['turnos', 'Turnos'], ['equipo', 'Equipo'], ['clinica', 'Clínica'], ...(yo.rol === 'admin' ? [['auditoria', 'Auditoría']] : [])];
   $app.innerHTML = `<div class="marco">
     <nav class="menu">
       <a class="marca" href="#/clinica" title="Logo y datos de la clínica">${logoClinica(clinica.logo)}<span>${esc(clinica.nombre)}</span></a>

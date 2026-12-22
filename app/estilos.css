@@ -366,3 +366,15 @@ label.check input{width:auto}
 details.examen-portal summary{cursor:pointer;list-style:none}
 details.examen-portal[open] summary{margin-bottom:8px}
 .pres-portal .fila{flex-wrap:nowrap}
+
+/* Compras, turnos y auditoría */
+.v-tabla.turnos td.celda{cursor:pointer;min-width:96px;vertical-align:top}
+.v-tabla.turnos td.celda:hover{background:var(--agua)}
+.v-tabla.turnos .hoy{background:#f3fbfd}
+.turno{display:inline-block;font-size:12px;padding:3px 7px;border-radius:8px;margin:1px 0;background:var(--celeste);color:var(--azul);font-weight:600;white-space:nowrap}
+.turno.t-guardia{background:#ede7fb;color:#5b3da8}.turno.t-libre{background:#f1f0ee;color:#6b675f}
+.turno.t-vacaciones{background:#e3f5ea;color:var(--ok)}.turno.t-licencia{background:#fde8e6;color:var(--mal)}.turno.t-capacitacion{background:#fff1c2;color:#7a5600}
+.mas{font-size:18px}
+.leyenda{gap:6px;margin-top:10px}
+form.filtros{align-items:flex-end;flex-wrap:wrap;margin:8px 0 12px}
+form.filtros label{display:flex;flex-direction:column;font-size:13px}

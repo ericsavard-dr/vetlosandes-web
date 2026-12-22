@@ -3,8 +3,8 @@
 // Si dos personas cambian lo mismo sin conexión, queda el último cambio que llega.
 
 const TABLAS = ['clinicas', 'perfiles', 'invitaciones', 'tutores', 'pacientes', 'consultas', 'vacunas', 'citas', 'documentos', 'bloqueos',
-  'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes', 'presupuestos', 'peluqueria', 'solicitudes', 'campanas'];
-const OPCIONALES = new Set(['bloqueos', 'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes', 'presupuestos', 'peluqueria', 'solicitudes', 'campanas']);              // tablas agregadas después: si faltan en la base, se omiten
+  'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes', 'presupuestos', 'peluqueria', 'solicitudes', 'campanas', 'proveedores', 'compras', 'turnos'];
+const OPCIONALES = new Set(['bloqueos', 'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes', 'presupuestos', 'peluqueria', 'solicitudes', 'campanas', 'proveedores', 'compras', 'turnos']);              // tablas agregadas después: si faltan en la base, se omiten
 const SOLO_ACTUALIZAR = new Set(['clinicas', 'perfiles']);   // filas que solo se editan, nunca se crean desde la app
 const uuid = () => crypto.randomUUID();
 const copia = x => (x == null ? x : JSON.parse(JSON.stringify(x)));
@@ -14,7 +14,7 @@ const esErrorDeRed = e => !navigator.onLine || /fetch|network|Failed|Load failed
 
 function abrir(nombre) {
   return new Promise((ok, mal) => {
-    const r = indexedDB.open(nombre, 5);
+    const r = indexedDB.open(nombre, 6);
     r.onupgradeneeded = () => {
       const d = r.result;
       TABLAS.forEach(t => { if (!d.objectStoreNames.contains(t)) d.createObjectStore(t, { keyPath: 'id' }); });
@@ -207,6 +207,12 @@ export async function crearLocal(sb, usuarioId, { generarPDFBase64 } = {}) {
     },
     async borrar(tabla, id) { await quitar(tabla, id); await cola.agregar({ op: 'borrar', tabla, id }); pronto(); },
     async filas(tabla) { return todos(tabla); },
-    guardarFila: (tabla, fila) => guardar(tabla, fila)
+    guardarFila: (tabla, fila) => guardar(tabla, fila),
+    // La auditoría se lee directo de la nube (necesita internet; solo el administrador la ve).
+    async auditoria(desde) {
+      const { data, error } = await sb.from('auditoria').select('*').gte('en', desde).order('en', { ascending: false }).limit(2000);
+      if (error) throw new Error(navigator.onLine ? error.message : 'Necesitas internet para ver la auditoría');
+      return data;
+    }
   };
 }

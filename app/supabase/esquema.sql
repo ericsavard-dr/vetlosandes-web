@@ -977,3 +977,135 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.mi_historial() from public, anon;
 grant execute on function public.mi_historial() to authenticated;
+
+-- ================= Administración: proveedores y compras, turnos del equipo, auditoría =================
+create table if not exists public.proveedores (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  nombre text not null,
+  rut text,
+  contacto text,
+  telefono text,
+  correo text,
+  condiciones text,                                -- ej. "30 días, despacho martes y viernes"
+  notas text,
+  activo boolean not null default true,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+
+create table if not exists public.compras (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  proveedor_id uuid references public.proveedores(id) on delete set null,
+  fecha timestamptz not null default now(),
+  estado text not null default 'borrador' check (estado in ('borrador','enviada','recibida','anulada')),
+  items jsonb not null default '[]',               -- [{id, producto_id, nombre, cantidad, costo, lote, vence}]
+  total numeric not null default 0,
+  factura text,
+  recibida_en timestamptz,
+  notas text,
+  creado_por uuid references public.perfiles(id),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists compras_clinica on public.compras(clinica_id, fecha);
+
+create table if not exists public.turnos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  perfil_id uuid not null references public.perfiles(id) on delete cascade,
+  fecha date not null,
+  tipo text not null default 'Turno' check (tipo in ('Turno','Guardia','Libre','Vacaciones','Licencia','Capacitación')),
+  inicio time,
+  fin time,
+  nota text,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists turnos_clinica on public.turnos(clinica_id, fecha);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['proveedores','compras','turnos'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('create index if not exists %I on public.%I(actualizado)', t || '_actualizado', t);
+    execute format('drop policy if exists "equipo lee" on public.%I', t);
+    execute format('drop policy if exists "equipo agrega" on public.%I', t);
+    execute format('drop policy if exists "equipo corrige" on public.%I', t);
+    execute format('drop policy if exists "admin agrega" on public.%I', t);
+    execute format('drop policy if exists "admin corrige" on public.%I', t);
+    execute format('drop policy if exists "admin borra" on public.%I', t);
+    execute format('create policy "equipo lee" on public.%I for select using (clinica_id = public.mi_clinica())', t);
+    if t = 'turnos' then  -- los turnos solo los arma el administrador
+      execute format('create policy "admin agrega" on public.%I for insert with check (clinica_id = public.mi_clinica() and public.es_admin())', t);
+      execute format('create policy "admin corrige" on public.%I for update using (clinica_id = public.mi_clinica() and public.es_admin()) with check (clinica_id = public.mi_clinica())', t);
+    else
+      execute format('create policy "equipo agrega" on public.%I for insert with check (clinica_id = public.mi_clinica())', t);
+      execute format('create policy "equipo corrige" on public.%I for update using (clinica_id = public.mi_clinica()) with check (clinica_id = public.mi_clinica())', t);
+    end if;
+    execute format('create policy "admin borra" on public.%I for delete using (clinica_id = public.mi_clinica() and public.es_admin())', t);
+    execute format('drop trigger if exists marcar_actualizado on public.%I', t);
+    execute format('create trigger marcar_actualizado before insert or update on public.%I for each row execute function public.marcar_actualizado()', t);
+    execute format('drop trigger if exists anotar_borrado on public.%I', t);
+    execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
+  end loop;
+end $$;
+
+-- Auditoría: quién creó, cambió o borró qué y cuándo. La escriben solo los disparadores (nadie la puede editar);
+-- solo el administrador la puede leer. En los cambios se guardan los nombres de los campos, no su contenido.
+create table if not exists public.auditoria (
+  id bigint generated always as identity primary key,
+  clinica_id uuid not null,
+  en timestamptz not null default clock_timestamp(),
+  usuario uuid,
+  tabla text not null,
+  fila_id uuid,
+  accion text not null check (accion in ('crear','cambiar','borrar')),
+  campos text[],
+  resumen text
+);
+create index if not exists auditoria_clinica on public.auditoria(clinica_id, en desc);
+alter table public.auditoria enable row level security;
+revoke all on public.auditoria from anon, authenticated;
+grant select on public.auditoria to authenticated;
+drop policy if exists "admin lee auditoria" on public.auditoria;
+create policy "admin lee auditoria" on public.auditoria for select using (clinica_id = public.mi_clinica() and public.es_admin());
+
+create or replace function public.anotar_auditoria() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n jsonb; o jsonb; v_campos text[]; v_res text; v_clin uuid;
+begin
+  n := case when tg_op = 'DELETE' then null else to_jsonb(new) end;
+  o := case when tg_op = 'INSERT' then null else to_jsonb(old) end;
+  if tg_op = 'UPDATE' then
+    select array_agg(k order by k) into v_campos from jsonb_object_keys(n) k
+      where k not in ('actualizado','creado') and n->k is distinct from o->k;
+    if v_campos is null then return new; end if;
+  end if;
+  v_res := left(coalesce(n, o)->>(case
+    when coalesce(n, o) ? 'nombre' then 'nombre' when coalesce(n, o) ? 'titulo' then 'titulo'
+    when coalesce(n, o) ? 'procedimiento' then 'procedimiento' when coalesce(n, o) ? 'examen' then 'examen'
+    when coalesce(n, o) ? 'motivo' then 'motivo' when coalesce(n, o) ? 'folio' then 'folio' when coalesce(n, o) ? 'tipo' then 'tipo' else 'id' end), 120);
+  if tg_table_name = 'cuentas' then v_res := 'Total $' || (coalesce(n, o)->>'total') || ' · pagado $' || (coalesce(n, o)->>'pagado'); end if;
+  if tg_table_name = 'compras' then v_res := 'Total $' || (coalesce(n, o)->>'total') || ' · ' || (coalesce(n, o)->>'estado'); end if;
+  v_clin := case when tg_table_name = 'clinicas' then (coalesce(n, o)->>'id')::uuid else (coalesce(n, o)->>'clinica_id')::uuid end;
+  if v_clin is null then return coalesce(new, old); end if;
+  insert into public.auditoria (clinica_id, usuario, tabla, fila_id, accion, campos, resumen)
+  values (v_clin, auth.uid(), tg_table_name, (coalesce(n, o)->>'id')::uuid,
+          case tg_op when 'INSERT' then 'crear' when 'UPDATE' then 'cambiar' else 'borrar' end, v_campos, v_res);
+  return coalesce(new, old);
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['clinicas','perfiles','tutores','pacientes','consultas','vacunas','citas','documentos','productos','movimientos','cuentas',
+                           'cierres_caja','hospitalizaciones','cirugias','examenes','presupuestos','compras','proveedores','turnos'] loop
+    execute format('drop trigger if exists anotar_auditoria on public.%I', t);
+    execute format('create trigger anotar_auditoria after insert or update or delete on public.%I for each row execute function public.anotar_auditoria()', t);
+  end loop;
+end $$;
