@@ -4,6 +4,7 @@ import { armarContenido, generarPDF, generarCarnet, nombreCarnet, huella, nuevoC
 import { demo, metricasDemo } from './datos.js';
 import { abrirPanelVendedor } from './vendedor.js';
 import { crearLocal } from './local.js';
+import { crearGestion, pesos, TIPOS_PRODUCTO } from './gestion.js';
 import { montarBianca } from './bianca.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
 
@@ -83,7 +84,10 @@ const ICONOS = {
   pacientes: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-2 2-4 2s-4 0-4-2z"/>',
   recordatorios: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
   equipo: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.8 3 6"/>',
-  clinica: '<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5M12 9v4M10 11h4"/>'
+  clinica: '<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5M12 9v4M10 11h4"/>',
+  caja: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  inventario: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+  panel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
 
@@ -104,6 +108,9 @@ async function intentar(fn, ok) {
 
 // ================= Inicio y sesión =================
 let db, sb, yo, clinica, equipo = [];
+// Precios, inventario, caja y panel gerencial (gestion.js).
+const gestion = crearGestion({ get db() { return db; }, get yo() { return yo; }, get clinica() { return clinica; }, get equipo() { return equipo; },
+  esc, dialogo, avisar, intentar, datosForm, fechaISO, fechaCorta, fechaHora, opciones, mostrar: () => mostrar() });
 const configurado = SUPABASE_URL && SUPABASE_ANON_KEY;
 const llegoDeInvitacion = /type=(invite|recovery)/.test(location.hash);
 
@@ -322,7 +329,8 @@ function pantallaNuevaClave() {
 }
 
 // ================= Navegación =================
-const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaPaciente, recordatorios: vistaRecordatorios, equipo: vistaEquipo, clinica: vistaClinica };
+const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaPaciente, recordatorios: vistaRecordatorios, equipo: vistaEquipo, clinica: vistaClinica,
+  caja: (el, r) => gestion.vistaCaja(el, r), inventario: (el, r) => gestion.vistaInventario(el, r), panel: (el, r) => gestion.vistaPanel(el, r) };
 function arrancarRutas() {
   window.onhashchange = mostrar;
   if (!/^#\//.test(location.hash)) history.replaceState(null, '', '#/agenda');
@@ -339,7 +347,8 @@ function logoClinica(logo, tam = '') {
   return logo ? `<img class="logo-clinica ${tam}" src="${esc(logo)}" alt="Logo de la clínica">` : `<span class="logo-clinica sin-logo ${tam}">Tu logo</span>`;
 }
 function marco(activa) {
-  const enlaces = [['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo'], ['clinica', 'Clínica']];
+  const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['caja', 'Caja'], ['inventario', 'Inventario'],
+    ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo'], ['clinica', 'Clínica']];
   $app.innerHTML = `<div class="marco">
     <nav class="menu">
       <a class="marca" href="#/clinica" title="Logo y datos de la clínica">${logoClinica(clinica.logo)}<span>${esc(clinica.nombre)}</span></a>
@@ -764,7 +773,7 @@ async function vistaPaciente(el, r) {
   const pestana = r.params.get('t') || 'consultas';
   const dato = (k, v) => v ? `<div><span>${k}</span>${esc(v)}</div>` : '';
   el.innerHTML = `<div class="cabecera"><h1>${esc(p.nombre)} <span class="chip">${esc(p.especie)}</span>${p.fallecido ? ' <span class="chip cancelada">Fallecido</span>' : ''}</h1>
-      <div class="fila"><button class="btn sec" id="editar">Editar</button><button class="btn" id="agendar">Agendar cita</button></div></div>
+      <div class="fila"><button class="btn sec" id="editar">Editar</button><button class="btn sec" id="cobrar">Cuenta<span id="saldo-pac"></span></button><button class="btn" id="agendar">Agendar cita</button></div></div>
     <div class="tarjeta"><div class="ficha-datos">
       ${dato('Raza', p.raza)}${dato('Sexo', p.sexo ? p.sexo + (p.esterilizado ? ' (esterilizado)' : '') : '')}
       ${dato('Edad', p.nacimiento ? `${edad(p.nacimiento)} · ${fechaCorta(p.nacimiento)}` : '')}${dato('Color', p.color)}${dato('Microchip', p.chip)}
@@ -849,6 +858,8 @@ async function vistaPaciente(el, r) {
   el.querySelectorAll('.pestanas button').forEach(b => b.onclick = () => pintar(b.dataset.t));
   pintar(pestana);
   el.querySelector('#editar').onclick = () => dialogoPaciente(p);
+  el.querySelector('#cobrar').onclick = async () => gestion.dialogoCuenta(await gestion.cuentaDe(p), { paciente: p });
+  gestion.saldoPaciente(p.id).then(n => { if (n > 0) el.querySelector('#saldo-pac').innerHTML = ` <span class="chip vencida">debe ${pesos(n)}</span>`; });
   el.querySelector('#ed-tutor')?.addEventListener('click', () => dialogoTutor(t));
   el.querySelector('#otra')?.addEventListener('click', () => dialogoPaciente({}, t));
   el.querySelector('#agendar').onclick = () => {
@@ -876,6 +887,7 @@ function dialogoConsulta(c, paciente = {}) {
     <label class="ancho">Tratamiento<textarea name="tratamiento">${esc(c.tratamiento)}</textarea></label>
     <label class="ancho">Indicaciones al tutor<textarea name="indicaciones">${esc(c.indicaciones)}</textarea></label>
     <label>Próximo control<input type="date" name="proximo_control" value="${esc(c.proximo_control)}"></label>
+    ${nueva ? '<label>Cobrar en caja<select id="cobro-con"><option value="">No cobrar ahora</option></select></label>' : ''}
     <details class="ancho diagramas"${c.hallazgos?.length ? ' open' : ''}><summary>Mapa del cuerpo: dónde le duele y qué tiene${c.hallazgos?.length ? ` (${c.hallazgos.length})` : ''}</summary>
       ${sp ? '<div id="ed-mapa"></div>' : '<p class="sutil">El mapa del cuerpo está disponible para perros y gatos.</p>'}</details>
     <details class="ancho diagramas"${resumenOdontograma(c.odontograma) ? ' open' : ''}><summary>Odontograma</summary>
@@ -884,6 +896,12 @@ function dialogoConsulta(c, paciente = {}) {
     const f = d.querySelector('#f-con');
     const mapa = sp ? editorMapa(d.querySelector('#ed-mapa'), sp, c.hallazgos, { abrirDialogo: dialogo }) : null;
     const odo = sp ? editorOdontograma(d.querySelector('#ed-odo'), sp, c.odontograma) : null;
+    const selCobro = d.querySelector('#cobro-con');
+    if (selCobro) db.filas('productos').then(ps => {
+      const serv = ps.filter(x => x.activo !== false && !x.controla_stock && ['Consulta', 'Peluquería', 'Otro'].includes(x.area)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      selCobro.insertAdjacentHTML('beforeend', serv.map((x, i) => `<option value="${x.id}"${i === 0 && /consulta/i.test(x.nombre) ? ' selected' : ''}>${esc(x.nombre)} · ${pesos(x.precio)}</option>`).join(''));
+      const general = serv.find(x => /consulta general/i.test(x.nombre)); if (general) selCobro.value = general.id;
+    }).catch(() => {});
     f.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.name) e.preventDefault(); });
     f.onsubmit = async e => {
       e.preventDefault(); const v = datosForm(f);
@@ -891,7 +909,8 @@ function dialogoConsulta(c, paciente = {}) {
       if (mapa) fila.hallazgos = mapa.valor();
       if (odo) fila.odontograma = odo.valor();
       if (c.id) fila.id = c.id;
-      await intentar(() => db.guardarConsulta(fila), 'Consulta guardada');
+      const guardada = await intentar(() => db.guardarConsulta(fila), 'Consulta guardada');
+      if (selCobro?.value) await gestion.cobrar(paciente, [{ producto_id: selCobro.value, consulta_id: guardada.id, veterinario_id: fila.veterinario_id }]).catch(e => avisar('Consulta guardada, pero no se pudo cobrar: ' + e.message, true));
       d.close(); mostrar();
     };
   });
@@ -900,22 +919,47 @@ function dialogoConsulta(c, paciente = {}) {
 function dialogoVacuna(v) {
   const nueva = !v.id;
   dialogo(`<h2>${nueva ? 'Registrar vacuna o antiparasitario' : 'Editar registro'}</h2><form class="grid" id="f-vac">
+    ${nueva ? `<label class="ancho">Del inventario<select id="inv"><option value="">Escribir a mano (no descuenta stock)</option></select></label>` : ''}
     <label>Tipo<select name="tipo">${opciones(TIPOS_VACUNA, v.tipo)}</select></label>
     <label>Producto<input name="producto" value="${esc(v.producto)}" required placeholder="Óctuple, antirrábica, …"></label>
     <label>Fecha aplicada<input type="date" name="fecha" value="${esc(v.fecha || fechaISO(new Date()))}" required></label>
     <label>Próxima dosis<input type="date" name="proxima" value="${esc(v.proxima)}"></label>
     <label>Lote<input name="lote" value="${esc(v.lote)}"></label>
     <label class="ancho">Notas<input name="notas" value="${esc(v.notas)}"></label>
+    ${nueva ? '<label class="check ancho" id="cobrar-vac" hidden><input type="checkbox" id="cobrar-chk" checked> Cobrar en la cuenta del paciente (si no, se registra como uso clínico)</label>' : ''}
     <p class="ancho sutil">Con próxima dosis, el tutor recibe un correo de recordatorio 24 horas antes.</p>
     <div class="acciones">${!nueva ? '<button type="button" class="btn peligro" id="borrar">Eliminar</button>' : ''}
       <button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Guardar</button></div></form>`, d => {
     const f = d.querySelector('#f-vac');
+    const inv = d.querySelector('#inv'); let prods = [], movs = [];
+    if (inv) Promise.all([db.filas('productos'), db.filas('movimientos')]).then(([ps, ms]) => {
+      movs = ms; prods = ps.filter(x => x.activo !== false && x.controla_stock && ['Vacuna', 'Antiparasitario', 'Medicamento'].includes(x.tipo)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      const st = gestion.stockPorProducto(ms);
+      inv.insertAdjacentHTML('beforeend', prods.map(x => `<option value="${x.id}">${esc(x.nombre)} · stock ${st.get(x.id) || 0} · ${pesos(x.precio)}</option>`).join(''));
+    }).catch(() => {});
+    inv?.addEventListener('change', () => {
+      const x = prods.find(p => p.id === inv.value);
+      d.querySelector('#cobrar-vac').hidden = !x;
+      if (!x) return;
+      f.elements.producto.value = x.nombre;
+      f.elements.tipo.value = x.tipo === 'Vacuna' ? 'Vacuna' : /extern|bravecto|nexgard|simparica|frontline/i.test(x.nombre) ? 'Antiparasitario externo' : x.tipo === 'Antiparasitario' ? 'Antiparasitario interno' : 'Otro';
+      const lotes = gestion.lotesDe(x.id, movs);
+      if (lotes[0]) f.elements.lote.value = lotes[0].lote;
+    });
     f.onsubmit = async e => {
       e.preventDefault(); const val = datosForm(f);
       const fila = { ...val, paciente_id: v.paciente_id };
       if (v.id) { fila.id = v.id; if (val.proxima !== v.proxima) fila.recordatorio_enviado = null; }
       else if (!db.demo && yo.rol !== 'recepcion') fila.veterinario_id = yo.id;
-      await intentar(() => db.guardarVacuna(fila), 'Registro guardado');
+      const guardada = await intentar(() => db.guardarVacuna(fila), 'Registro guardado');
+      const x = prods.find(p => p.id === inv?.value);
+      if (x) {
+        const pac = await db.paciente(v.paciente_id);
+        const accion = d.querySelector('#cobrar-chk').checked
+          ? gestion.cobrar(pac, [{ producto_id: x.id, vacuna_id: guardada.id, lote: val.lote, veterinario_id: fila.veterinario_id }])
+          : gestion.usar(x.id, 1, val.lote, pac);
+        await accion.catch(err => avisar('Registro guardado, pero no se pudo descontar del inventario: ' + err.message, true));
+      }
       d.close(); mostrar();
     };
     d.querySelector('#borrar')?.addEventListener('click', async () => {

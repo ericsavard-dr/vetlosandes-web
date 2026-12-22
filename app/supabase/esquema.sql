@@ -596,3 +596,106 @@ grant select, insert, update, delete on public.clinicas, public.perfiles, public
   public.citas, public.consultas, public.vacunas, public.documentos to authenticated;
 grant select on public.borrados to authenticated;
 grant usage on all sequences in schema public to authenticated;
+
+-- ================= Gestión: precios, inventario, caja =================
+-- Lista de precios e inventario: cada servicio o producto que la clínica cobra o usa.
+create table if not exists public.productos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  nombre text not null,
+  tipo text not null default 'Servicio',          -- Servicio, Medicamento, Vacuna, Antiparasitario, Alimento, Accesorio, Insumo
+  area text not null default 'Consulta',          -- Consulta, Cirugía, Hospitalización, Laboratorio, Imagenología, Peluquería, Farmacia, Tienda, Otro
+  codigo text,
+  unidad text default 'unidad',
+  precio numeric(12,0) not null default 0 check (precio >= 0),
+  costo numeric(12,0) not null default 0 check (costo >= 0),
+  controla_stock boolean not null default false,
+  stock_minimo numeric(10,2) not null default 0,
+  activo boolean not null default true,
+  notas text,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists productos_clinica on public.productos(clinica_id);
+
+-- Movimientos de inventario: el stock de cada producto es la suma de sus movimientos (entradas +, salidas −), por lote.
+create table if not exists public.movimientos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  producto_id uuid not null references public.productos(id) on delete cascade,
+  fecha timestamptz not null default now(),
+  cantidad numeric(10,2) not null check (cantidad <> 0),
+  tipo text not null default 'Ajuste',            -- Compra, Venta, Uso clínico, Ajuste, Merma, Vencido
+  lote text,
+  vence date,
+  costo_unit numeric(12,0),
+  cuenta_id uuid,
+  paciente_id uuid references public.pacientes(id) on delete set null,
+  nota text,
+  creado_por uuid default auth.uid(),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists movimientos_producto on public.movimientos(producto_id);
+create index if not exists movimientos_clinica on public.movimientos(clinica_id, fecha);
+
+-- Cuentas: lo que se cobra en cada atención o venta, con sus pagos.
+create table if not exists public.cuentas (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  fecha timestamptz not null default now(),
+  paciente_id uuid references public.pacientes(id) on delete set null,
+  tutor_id uuid references public.tutores(id) on delete set null,
+  cliente text,                                   -- nombre si es una venta sin ficha
+  estado text not null default 'abierta' check (estado in ('abierta','cerrada','anulada')),
+  items jsonb not null default '[]',              -- [{id, producto_id, nombre, area, cantidad, precio, descuento, mov_id, consulta_id, vacuna_id, veterinario_id}]
+  pagos jsonb not null default '[]',              -- [{id, fecha, monto, medio, nota, por}]
+  total numeric(12,0) not null default 0,
+  pagado numeric(12,0) not null default 0,
+  veterinario_id uuid references public.perfiles(id),
+  notas text,
+  creado_por uuid default auth.uid(),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists cuentas_clinica on public.cuentas(clinica_id, fecha);
+create index if not exists cuentas_paciente on public.cuentas(paciente_id);
+
+-- Cierre de caja diario (arqueo).
+create table if not exists public.cierres_caja (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  fecha date not null default current_date,
+  esperado jsonb not null default '{}',           -- {"Efectivo": 50000, "Débito": 30000, ...}
+  contado_efectivo numeric(12,0),
+  diferencia numeric(12,0),
+  nota text,
+  cerrado_por uuid default auth.uid(),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists cierres_clinica on public.cierres_caja(clinica_id, fecha);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['productos','movimientos','cuentas','cierres_caja'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('create index if not exists %I on public.%I(actualizado)', t || '_actualizado', t);
+    execute format('drop policy if exists "equipo lee" on public.%I', t);
+    execute format('drop policy if exists "equipo agrega" on public.%I', t);
+    execute format('drop policy if exists "equipo corrige" on public.%I', t);
+    execute format('drop policy if exists "equipo borra" on public.%I', t);
+    execute format('create policy "equipo lee" on public.%I for select using (clinica_id = public.mi_clinica())', t);
+    execute format('create policy "equipo agrega" on public.%I for insert with check (clinica_id = public.mi_clinica())', t);
+    execute format('create policy "equipo corrige" on public.%I for update using (clinica_id = public.mi_clinica()) with check (clinica_id = public.mi_clinica())', t);
+    -- Borrar: el admin todo; el resto solo movimientos (al quitar un producto de una cuenta).
+    execute format('create policy "equipo borra" on public.%I for delete using (clinica_id = public.mi_clinica() and (public.es_admin() or %L = ''movimientos''))', t, t);
+    execute format('drop trigger if exists marcar_actualizado on public.%I', t);
+    execute format('create trigger marcar_actualizado before insert or update on public.%I for each row execute function public.marcar_actualizado()', t);
+    execute format('drop trigger if exists anotar_borrado on public.%I', t);
+    execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
+  end loop;
+end $$;

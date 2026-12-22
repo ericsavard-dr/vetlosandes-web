@@ -1,6 +1,6 @@
 // Guarda la app en el equipo para que abra rápido y sin señal. Los datos clínicos no se guardan aquí.
-const VERSION = 'clinica-v18';
-const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'app.js', 'datos.js', 'documentos.js', 'local.js', 'diagramas.js', 'bianca.js', 'orientacion.js', 'vendedor.js', 'config.js', 'vendor/supabase.js', 'vendor/pdf.js', 'verificar.html', 'verificar.js',
+const VERSION = 'clinica-v19';
+const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'app.js', 'datos.js', 'documentos.js', 'local.js', 'gestion.js', 'diagramas.js', 'bianca.js', 'orientacion.js', 'vendedor.js', 'config.js', 'vendor/supabase.js', 'vendor/pdf.js', 'verificar.html', 'verificar.js',
   'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/savetia-logo.svg', 'iconos/savetia-animado.svg'];
 
 self.addEventListener('install', e => {

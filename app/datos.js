@@ -69,7 +69,10 @@ export function nube(sb) {
       if (!data?.ok) throw new Error(data?.error || 'No se pudo enviar');
       return data;
     },
-    async borrar(tabla, id) { ok(await sb.from(tabla).delete().eq('id', id)); }
+    async borrar(tabla, id) { ok(await sb.from(tabla).delete().eq('id', id)); },
+    // Gestión (precios, inventario, caja): lectura y guardado genéricos.
+    async filas(tabla) { return ok(await sb.from(tabla).select('*').limit(5000)); },
+    async guardarFila(tabla, fila) { return ok(await sb.from(tabla).upsert(fila).select().single()); }
   };
 }
 
@@ -140,6 +143,53 @@ function citasDeEjemplo(a, hoy) {
   return out;
 }
 
+// Lista de precios, inventario y algunas cuentas de ejemplo (para ver caja y panel gerencial con datos).
+const PRECIOS_EJEMPLO = [
+  ['Consulta general', 'Servicio', 'Consulta', 25000, 0], ['Consulta de urgencia', 'Servicio', 'Consulta', 40000, 0], ['Control', 'Servicio', 'Consulta', 15000, 0],
+  ['Esterilización gata', 'Servicio', 'Cirugía', 120000, 35000], ['Esterilización perra (hasta 20 kg)', 'Servicio', 'Cirugía', 180000, 50000], ['Limpieza dental', 'Servicio', 'Cirugía', 90000, 20000],
+  ['Día de hospitalización', 'Servicio', 'Hospitalización', 45000, 10000], ['Hemograma', 'Servicio', 'Laboratorio', 18000, 7000], ['Perfil bioquímico', 'Servicio', 'Laboratorio', 32000, 12000],
+  ['Radiografía (2 proyecciones)', 'Servicio', 'Imagenología', 35000, 8000], ['Ecografía abdominal', 'Servicio', 'Imagenología', 40000, 5000],
+  ['Baño y corte perro mediano', 'Servicio', 'Peluquería', 22000, 4000]];
+const STOCK_EJEMPLO = [
+  ['Óctuple', 'Vacuna', 'Farmacia', 18000, 6500, 10, 'A123', 200, 14], ['Antirrábica', 'Vacuna', 'Farmacia', 15000, 4200, 10, 'R552', 120, 9],
+  ['Triple felina', 'Vacuna', 'Farmacia', 18000, 7000, 6, 'TF88', 40, 3], ['Bravecto 10-20 kg', 'Antiparasitario', 'Farmacia', 32000, 21000, 4, 'BV19', 300, 6],
+  ['Drontal Plus (comprimido)', 'Antiparasitario', 'Farmacia', 3500, 1400, 20, 'DP02', 25, 34], ['Maropitant inyectable (ml)', 'Medicamento', 'Farmacia', 4000, 1800, 10, 'MR7', 90, 8],
+  ['Royal Canin Gastrointestinal 2 kg', 'Alimento', 'Tienda', 28000, 19500, 3, '', 0, 2], ['Collar isabelino M', 'Accesorio', 'Tienda', 6000, 2200, 5, '', 0, 11]];
+function gestionDeEjemplo(bd) {
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const a = (dias, h = 10) => { const d = new Date(hoy); d.setDate(d.getDate() + dias); d.setHours(h); return d.toISOString(); };
+  const f = dias => a(dias).slice(0, 10);
+  const productos = [], movimientos = [], cuentas = [];
+  PRECIOS_EJEMPLO.forEach(([nombre, tipo, area, precio, costo]) => productos.push({ id: uuid(), nombre, tipo, area, precio, costo, controla_stock: false, stock_minimo: 0, unidad: 'unidad', activo: true, creado: a(-90) }));
+  STOCK_EJEMPLO.forEach(([nombre, tipo, area, precio, costo, minimo, lote, venceEn, stock]) => {
+    const p = { id: uuid(), nombre, tipo, area, precio, costo, controla_stock: true, stock_minimo: minimo, unidad: 'unidad', activo: true, creado: a(-90) };
+    productos.push(p);
+    movimientos.push({ id: uuid(), producto_id: p.id, fecha: a(-80), cantidad: stock + 6, tipo: 'Compra', lote: lote || null, vence: lote ? f(venceEn) : null, costo_unit: costo, creado: a(-80) });
+    movimientos.push({ id: uuid(), producto_id: p.id, fecha: a(-10), cantidad: -6, tipo: 'Venta', lote: lote || null, creado: a(-10) });
+  });
+  const P = n => productos.find(p => p.nombre === n);
+  const vets = (bd.perfiles || []).map(p => p.id);
+  const item = (n, cant = 1, extra = {}) => { const p = P(n); return { id: uuid(), producto_id: p.id, nombre: p.nombre, area: p.area, cantidad: cant, precio: p.precio, descuento: 0, ...extra }; };
+  const medios = ['Efectivo', 'Débito', 'Crédito', 'Transferencia'];
+  const combos = [['Consulta general', 'Óctuple'], ['Consulta general', 'Hemograma'], ['Control'], ['Esterilización gata', 'Collar isabelino M'], ['Consulta de urgencia', 'Maropitant inyectable (ml)', 'Radiografía (2 proyecciones)'],
+    ['Baño y corte perro mediano'], ['Consulta general', 'Bravecto 10-20 kg'], ['Ecografía abdominal'], ['Limpieza dental'], ['Día de hospitalización', 'Perfil bioquímico'], ['Royal Canin Gastrointestinal 2 kg'], ['Consulta general', 'Antirrábica']];
+  let k = 0;
+  for (let d = -175; d <= 0; d += 2) {
+    const n = 1 + ((d * 7 + 1000) % 4) + Math.floor((d + 175) / 60);
+    for (let j = 0; j < n; j++) {
+      const c = combos[k++ % combos.length], items = c.map(x => item(x, x.includes('Drontal') ? 2 : 1, { veterinario_id: vets[k % Math.max(vets.length, 1)] || null }));
+      const total = items.reduce((s, i) => s + i.cantidad * i.precio, 0);
+      const pendiente = d > -3 && j === 0, parcial = k % 17 === 0;
+      const pagado = pendiente ? 0 : parcial ? Math.round(total / 2) : total;
+      const pac = (bd.pacientes || [])[k % Math.max((bd.pacientes || []).length, 1)];
+      cuentas.push({ id: uuid(), fecha: a(d, 9 + j), paciente_id: k % 3 ? pac?.id || null : null, tutor_id: k % 3 ? pac?.tutor_id || null : null,
+        cliente: k % 3 ? null : 'Venta mostrador', estado: pagado >= total ? 'cerrada' : 'abierta', items, total, pagado,
+        pagos: pagado ? [{ id: uuid(), fecha: a(d, 9 + j), monto: pagado, medio: medios[k % 4] }] : [], veterinario_id: items[0].veterinario_id, creado: a(d, 9 + j) });
+    }
+  }
+  return { productos, movimientos, cuentas, cierres_caja: [] };
+}
+
 // Un cierre de ejemplo: Navidad, toda la clínica.
 function bloqueosDeEjemplo() {
   const y = new Date().getFullYear();
@@ -149,6 +199,7 @@ function bloqueosDeEjemplo() {
 export function demo() {
   let bd = JSON.parse(localStorage.getItem(CLAVE) || 'null') || semilla();
   bd.bloqueos ||= bloqueosDeEjemplo();
+  if (!bd.productos) Object.assign(bd, gestionDeEjemplo(bd));
   const grabar = () => localStorage.setItem(CLAVE, JSON.stringify(bd));
   grabar();
   const copia = x => JSON.parse(JSON.stringify(x));
@@ -162,7 +213,7 @@ export function demo() {
   const contiene = (a, q) => String(a || '').toLowerCase().includes(q);
   return {
     demo: true,
-    reiniciar() { bd = semilla(); grabar(); },
+    reiniciar() { bd = semilla(); Object.assign(bd, gestionDeEjemplo(bd)); grabar(); },
     async clinica() { return copia(bd.clinicas[0]); },
     guardarClinica: async c => guardar('clinicas', c),
     async citas(desde, hasta) {
@@ -214,7 +265,9 @@ export function demo() {
       guardar('documentos', { id, enviado_a: para, enviado_en: new Date().toISOString() });
       return { ok: true, para, simulado: true };
     },
-    async borrar(tabla, id) { bd[tabla] = bd[tabla].filter(x => x.id !== id); grabar(); },
+    async borrar(tabla, id) { bd[tabla] = (bd[tabla] || []).filter(x => x.id !== id); grabar(); },
+    async filas(tabla) { return copia(bd[tabla] || []); },
+    guardarFila: async (tabla, fila) => { bd[tabla] ||= []; return guardar(tabla, fila); },
     // Portal del tutor en modo prueba: mismo formato que la función mi_historial de la base.
     async miHistorial(correo) {
       const cl = bd.clinicas[0];
