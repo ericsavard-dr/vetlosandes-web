@@ -9,6 +9,7 @@ import { crearHospital } from './hospital.js';
 import { crearClientes, SERVICIOS_PORTAL, ESTADOS_PRES } from './clientes.js';
 import { crearAdmin } from './admin.js';
 import { montarBianca } from './bianca.js';
+import { agregarMicrofonos, detenerDictado } from './voz.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
 
 // Muestra (solo lectura) el mapa del cuerpo y el odontograma guardados en una consulta.
@@ -104,9 +105,12 @@ function dialogo(html, alMontar) {
   const d = document.createElement('dialog');
   d.innerHTML = `<div class="contenido">${html}</div>`;
   document.body.append(d);
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { detenerDictado(); d.remove(); });
   d.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => d.close()));
   alMontar?.(d);
+  agregarMicrofonos(d);
+  // Si el diálogo cambia su contenido (cuentas, presupuestos…), los campos nuevos también reciben micrófono.
+  new MutationObserver(() => agregarMicrofonos(d)).observe(d, { childList: true, subtree: true });
   d.showModal();
   return d;
 }

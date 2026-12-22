@@ -4,6 +4,7 @@
 //  - Preguntas libres: con IA a través de la función "bianca" de Supabase cuando hay conexión;
 //    si no, busca en la guía y en los síntomas sin salir del teléfono.
 import { R, P, espDe } from './orientacion.js';
+import { puedeDictar, puedeHablar, dictar, detenerDictado, hablar, callar, iconoMicrofono } from './voz.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ');
@@ -104,10 +105,11 @@ export function montarBianca(opciones) {
   const panel = document.createElement('section');
   panel.id = 'bianca'; panel.className = 'bianca'; panel.hidden = true; panel.setAttribute('aria-label', 'Bianca, asistente');
   panel.innerHTML = `<header><span class="bianca-avatar">B</span><div class="crece"><b>Bianca</b><span>Tu asistente en la app</span></div>
+      ${puedeHablar ? '<button type="button" class="btn chico sec" data-b="voz" title="Bianca responde en voz alta" aria-pressed="false">🔇</button>' : ''}
       <button type="button" class="btn chico sec" data-b="reiniciar" title="Empezar de nuevo">Inicio</button>
       <button type="button" class="btn chico sec" data-b="cerrar" aria-label="Cerrar">✕</button></header>
     <div class="bianca-log" aria-live="polite"></div><div class="bianca-ops"></div>
-    <form class="bianca-escribir"><input type="text" maxlength="600" placeholder="Escribe tu pregunta…" aria-label="Tu pregunta"><button class="btn" type="submit">Enviar</button></form>`;
+    <form class="bianca-escribir"><input type="text" maxlength="600" placeholder="${puedeDictar ? 'Escribe o toca el micrófono…' : 'Escribe tu pregunta…'}" aria-label="Tu pregunta">${puedeDictar ? `<button class="btn sec mic-bianca" type="button" title="Hablarle a Bianca" aria-label="Hablarle a Bianca">${iconoMicrofono}</button>` : ''}<button class="btn" type="submit">Enviar</button></form>`;
   document.body.append(abrirBtn, panel);
   const log = panel.querySelector('.bianca-log'), ops = panel.querySelector('.bianca-ops'), entrada = panel.querySelector('input');
   let historial = [], arbol = null, ocupado = false, iniciado = false;
@@ -115,8 +117,10 @@ export function montarBianca(opciones) {
   const ctx = () => { const { m, total } = opciones.datos(); return { m, total, nombre: esc(m.paciente.nombre), clinica: m.clinica || opciones.clinica || {} }; };
   const pausa = ms => new Promise(r => setTimeout(r, window.BIANCA_RAPIDO ? 0 : ms));
   const burbuja = (html, quien) => { const d = document.createElement('div'); d.className = 'msg ' + quien; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+  let conVoz = false;
+  try { conVoz = puedeHablar && localStorage.getItem('bianca-voz') === '1'; } catch { /* sin almacenamiento */ }
   async function dice(textos) {
-    for (const t of textos) { const e = burbuja('<span class="esc"><i></i><i></i><i></i></span>', 'bot'); await pausa(Math.min(250 + t.length * 5, 800)); e.innerHTML = t; log.scrollTop = log.scrollHeight; }
+    for (const t of textos) { const e = burbuja('<span class="esc"><i></i><i></i><i></i></span>', 'bot'); await pausa(Math.min(250 + t.length * 5, 800)); e.innerHTML = t; log.scrollTop = log.scrollHeight; if (conVoz) hablar(t); }
   }
   const limpiar = () => { ops.innerHTML = ''; };
   const boton = (txt, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'op ' + cls; b.textContent = txt; b.onclick = () => { if (!ocupado) fn(); }; ops.appendChild(b); return b; };
@@ -259,6 +263,18 @@ export function montarBianca(opciones) {
   panel.querySelector('[data-b=cerrar]').onclick = cerrar;
   panel.querySelector('[data-b=reiniciar]').onclick = () => { if (ocupado) return; log.innerHTML = ''; historial = []; menuPrincipal(true); };
   panel.querySelector('form').onsubmit = e => { e.preventDefault(); const t = entrada.value.trim(); if (!t || ocupado) return; entrada.value = ''; preguntaLibre(t); };
+  // Voz: hablarle a Bianca y que responda en voz alta.
+  const bVoz = panel.querySelector('[data-b="voz"]');
+  const pintarVoz = () => { if (bVoz) { bVoz.textContent = conVoz ? '🔊' : '🔇'; bVoz.setAttribute('aria-pressed', String(conVoz)); bVoz.title = conVoz ? 'Bianca responde en voz alta (tocar para silenciar)' : 'Activar respuestas en voz alta'; } };
+  pintarVoz();
+  bVoz?.addEventListener('click', () => { conVoz = !conVoz; if (!conVoz) callar(); try { localStorage.setItem('bianca-voz', conVoz ? '1' : '0'); } catch { /* */ } pintarVoz(); });
+  const bMic = panel.querySelector('.mic-bianca');
+  bMic?.addEventListener('click', () => {
+    if (ocupado) return;
+    callar();
+    if (!conVoz && puedeHablar) { conVoz = true; try { localStorage.setItem('bianca-voz', '1'); } catch { /* */ } pintarVoz(); }
+    dictar(entrada, { boton: bMic, alTerminar: t => { if (t && entrada.value.trim()) panel.querySelector('form').requestSubmit(); } });
+  });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) cerrar(); });
   return { abrir, cerrar, preguntar: t => { iniciado = true; abrir(); preguntaLibre(t); } };
 }
