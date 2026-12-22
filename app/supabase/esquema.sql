@@ -790,3 +790,190 @@ begin
     execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
   end loop;
 end $$;
+
+-- ================= Clientes: presupuestos, peluquería, solicitudes de hora, campañas y fidelización =================
+create table if not exists public.presupuestos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  paciente_id uuid not null references public.pacientes(id) on delete cascade,
+  tutor_id uuid references public.tutores(id) on delete set null,
+  fecha timestamptz not null default now(),
+  titulo text not null,
+  items jsonb not null default '[]',               -- mismo formato que los ítems de una cuenta
+  total numeric not null default 0,
+  validez_dias int not null default 15,
+  notas text,
+  estado text not null default 'borrador' check (estado in ('borrador','enviado','aceptado','rechazado','convertido')),
+  respuesta_nombre text,                           -- quién lo aceptó o rechazó desde el portal
+  respondido timestamptz,
+  cuenta_id uuid,
+  creado_por uuid references public.perfiles(id),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists presupuestos_clinica on public.presupuestos(clinica_id, estado);
+create index if not exists presupuestos_paciente on public.presupuestos(paciente_id);
+
+create table if not exists public.peluqueria (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  paciente_id uuid not null references public.pacientes(id) on delete cascade,
+  fecha timestamptz not null,
+  servicios jsonb not null default '[]',           -- [{producto_id, nombre, precio}]
+  precio numeric not null default 0,
+  estado text not null default 'agendado' check (estado in ('agendado','en_proceso','listo','entregado','cancelado')),
+  peluquero text,
+  indicaciones text,
+  comportamiento text,
+  observaciones text,
+  fotos jsonb not null default '[]',               -- [{nombre, data, momento: antes|despues}]
+  cobrado boolean not null default false,
+  avisado timestamptz,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists peluqueria_clinica on public.peluqueria(clinica_id, fecha);
+
+create table if not exists public.solicitudes (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  paciente_id uuid not null references public.pacientes(id) on delete cascade,
+  tutor_id uuid references public.tutores(id) on delete set null,
+  servicio text not null default 'Consulta',
+  dia date not null,
+  franja text not null default 'Cualquiera',
+  motivo text,
+  estado text not null default 'pendiente' check (estado in ('pendiente','agendada','rechazada')),
+  respuesta text,
+  cita_id uuid,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists solicitudes_clinica on public.solicitudes(clinica_id, estado);
+
+create table if not exists public.campanas (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  nombre text not null,
+  segmento jsonb not null default '{}',
+  mensaje text not null,
+  enviados jsonb not null default '[]',            -- [{tutor_id, fecha}]
+  creado_por uuid references public.perfiles(id),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+
+-- Fidelización: porcentaje de cada pago que vuelve como puntos (1 punto = $1). 0 = desactivado.
+alter table public.clinicas add column if not exists puntos_pct numeric not null default 0 check (puntos_pct between 0 and 20);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['presupuestos','peluqueria','solicitudes','campanas'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('create index if not exists %I on public.%I(actualizado)', t || '_actualizado', t);
+    execute format('drop policy if exists "equipo lee" on public.%I', t);
+    execute format('drop policy if exists "equipo agrega" on public.%I', t);
+    execute format('drop policy if exists "equipo corrige" on public.%I', t);
+    execute format('drop policy if exists "admin borra" on public.%I', t);
+    execute format('drop policy if exists "equipo borra" on public.%I', t);
+    execute format('create policy "equipo lee" on public.%I for select using (clinica_id = public.mi_clinica())', t);
+    execute format('create policy "equipo agrega" on public.%I for insert with check (clinica_id = public.mi_clinica())', t);
+    execute format('create policy "equipo corrige" on public.%I for update using (clinica_id = public.mi_clinica()) with check (clinica_id = public.mi_clinica())', t);
+    if t in ('peluqueria','solicitudes') then
+      execute format('create policy "equipo borra" on public.%I for delete using (clinica_id = public.mi_clinica())', t);
+    else
+      execute format('create policy "admin borra" on public.%I for delete using (clinica_id = public.mi_clinica() and public.es_admin())', t);
+    end if;
+    execute format('drop trigger if exists marcar_actualizado on public.%I', t);
+    execute format('create trigger marcar_actualizado before insert or update on public.%I for each row execute function public.marcar_actualizado()', t);
+    execute format('drop trigger if exists anotar_borrado on public.%I', t);
+    execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
+  end loop;
+end $$;
+
+-- El tutor pide una hora desde su portal (solo para sus propias mascotas; máximo 3 pendientes).
+create or replace function public.pedir_hora(p_paciente uuid, p_dia date, p_franja text, p_servicio text, p_motivo text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare v_correo text; v_pac record; v_id uuid;
+begin
+  select lower(email) into v_correo from auth.users where id = auth.uid() and email_confirmed_at is not null;
+  if v_correo is null then raise exception 'Confirma tu correo para pedir horas'; end if;
+  select p.id, p.clinica_id, p.tutor_id into v_pac from public.pacientes p join public.tutores t on t.id = p.tutor_id
+    where p.id = p_paciente and lower(t.correo) = v_correo;
+  if v_pac.id is null then raise exception 'Mascota no encontrada'; end if;
+  if p_dia is null or p_dia < current_date or p_dia > current_date + 120 then raise exception 'Elige un día dentro de los próximos 4 meses'; end if;
+  if (select count(*) from public.solicitudes s where s.tutor_id = v_pac.tutor_id and s.estado = 'pendiente') >= 3 then
+    raise exception 'Ya tienes 3 solicitudes pendientes. La clínica te contactará pronto.';
+  end if;
+  insert into public.solicitudes (clinica_id, paciente_id, tutor_id, servicio, dia, franja, motivo)
+  values (v_pac.clinica_id, v_pac.id, v_pac.tutor_id, left(coalesce(nullif(trim(p_servicio), ''), 'Consulta'), 40), p_dia,
+          case when p_franja in ('Mañana','Tarde') then p_franja else 'Cualquiera' end, left(nullif(trim(p_motivo), ''), 500))
+  returning id into v_id;
+  return v_id;
+end $$;
+revoke all on function public.pedir_hora(uuid, date, text, text, text) from public, anon;
+grant execute on function public.pedir_hora(uuid, date, text, text, text) to authenticated;
+
+-- El tutor acepta o rechaza un presupuesto enviado por la clínica.
+create or replace function public.responder_presupuesto(p_id uuid, p_acepta boolean, p_nombre text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_correo text;
+begin
+  select lower(email) into v_correo from auth.users where id = auth.uid() and email_confirmed_at is not null;
+  if v_correo is null then raise exception 'Confirma tu correo'; end if;
+  if coalesce(trim(p_nombre), '') = '' then raise exception 'Escribe tu nombre'; end if;
+  update public.presupuestos x set estado = case when p_acepta then 'aceptado' else 'rechazado' end,
+    respuesta_nombre = left(trim(p_nombre), 120), respondido = now()
+  where x.id = p_id and x.estado = 'enviado'
+    and exists (select 1 from public.pacientes p join public.tutores t on t.id = p.tutor_id where p.id = x.paciente_id and lower(t.correo) = v_correo);
+  if not found then raise exception 'Este presupuesto ya no está disponible'; end if;
+end $$;
+revoke all on function public.responder_presupuesto(uuid, boolean, text) from public, anon;
+grant execute on function public.responder_presupuesto(uuid, boolean, text) to authenticated;
+
+-- Historial del tutor, ahora con exámenes publicados, presupuestos, solicitudes de hora y puntos.
+create or replace function public.mi_historial() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with yo as (select lower(email) as correo from auth.users where id = auth.uid() and email_confirmed_at is not null)
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'paciente', jsonb_build_object('id', p.id, 'nombre', p.nombre, 'especie', p.especie, 'raza', p.raza, 'sexo', p.sexo,
+                  'nacimiento', p.nacimiento, 'color', p.color, 'chip', p.chip, 'esterilizado', p.esterilizado, 'alergias', p.alergias, 'fallecido', p.fallecido,
+                  'nota_tutor', p.nota_tutor),
+    'tutor', jsonb_build_object('nombre', t.nombre, 'telefono', t.telefono, 'direccion', t.direccion, 'rut', t.rut, 'acepta_ofertas', t.acepta_ofertas),
+    'clinica', (select jsonb_build_object('nombre', c.nombre, 'telefono', c.telefono, 'correo', c.correo, 'direccion', c.direccion,
+                  'ciudad', c.ciudad, 'sitio_web', c.sitio_web, 'logo', c.logo, 'puntos_pct', c.puntos_pct) from public.clinicas c where c.id = p.clinica_id),
+    'consultas', (select coalesce(jsonb_agg(jsonb_build_object('fecha', k.fecha, 'motivo', k.motivo, 'peso_kg', k.peso_kg,
+                  'temperatura', k.temperatura, 'diagnostico', k.diagnostico, 'tratamiento', k.tratamiento, 'indicaciones', k.indicaciones,
+                  'proximo_control', k.proximo_control, 'hallazgos', k.hallazgos, 'odontograma', k.odontograma,
+                  'veterinario', (select nombre from public.perfiles where id = k.veterinario_id)) order by k.fecha desc), '[]'::jsonb)
+                  from public.consultas k where k.paciente_id = p.id),
+    'vacunas', (select coalesce(jsonb_agg(jsonb_build_object('tipo', v.tipo, 'producto', v.producto, 'fecha', v.fecha, 'proxima', v.proxima)
+                  order by v.fecha desc), '[]'::jsonb) from public.vacunas v where v.paciente_id = p.id),
+    'documentos', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'tipo', d.tipo, 'folio', d.folio, 'fecha', d.fecha,
+                  'contenido', d.contenido, 'firma_img', d.firma_img, 'codigo', d.codigo, 'hash', d.hash, 'anulado', d.anulado)
+                  order by d.fecha desc), '[]'::jsonb) from public.documentos d where d.paciente_id = p.id and d.folio is not null),
+    'citas', (select coalesce(jsonb_agg(jsonb_build_object('inicio', ci.inicio, 'veterinario', ci.veterinario, 'motivo', ci.motivo, 'estado', ci.estado)
+                  order by ci.inicio), '[]'::jsonb) from public.citas ci
+                  where ci.paciente_id = p.id and ci.inicio > now() - interval '1 day' and ci.estado in ('agendada','confirmada')),
+    'examenes', (select coalesce(jsonb_agg(jsonb_build_object('tipo', e.tipo, 'examen', e.examen, 'fecha', e.fecha, 'resultados', e.resultados,
+                  'informe', e.informe, 'adjuntos', e.adjuntos) order by e.fecha desc), '[]'::jsonb)
+                  from public.examenes e where e.paciente_id = p.id and e.visible_tutor and e.estado = 'listo'),
+    'presupuestos', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'fecha', x.fecha, 'titulo', x.titulo, 'items', x.items, 'total', x.total,
+                  'validez_dias', x.validez_dias, 'notas', x.notas, 'estado', x.estado, 'respondido', x.respondido) order by x.fecha desc), '[]'::jsonb)
+                  from public.presupuestos x where x.paciente_id = p.id and x.estado <> 'borrador' and x.fecha > now() - interval '120 days'),
+    'solicitudes', (select coalesce(jsonb_agg(jsonb_build_object('servicio', s.servicio, 'dia', s.dia, 'franja', s.franja, 'estado', s.estado,
+                  'respuesta', s.respuesta, 'creado', s.creado) order by s.creado desc), '[]'::jsonb)
+                  from public.solicitudes s where s.paciente_id = p.id and s.creado > now() - interval '30 days'),
+    'puntos', (select greatest(0, floor(coalesce(sum(cu.pagado), 0) * c2.puntos_pct / 100)
+                  - coalesce(sum((select coalesce(sum(-(i->>'precio')::numeric * (i->>'cantidad')::numeric), 0) from jsonb_array_elements(cu.items) i
+                                  where i->>'nombre' = 'Canje de puntos')), 0))
+                  from public.clinicas c2 left join public.cuentas cu on cu.tutor_id = t.id and cu.estado <> 'anulada'
+                  where c2.id = p.clinica_id group by c2.puntos_pct)
+  ) order by p.nombre), '[]'::jsonb)
+  from public.pacientes p join public.tutores t on t.id = p.tutor_id join yo on lower(t.correo) = yo.correo;
+$$;
+revoke all on function public.mi_historial() from public, anon;
+grant execute on function public.mi_historial() to authenticated;

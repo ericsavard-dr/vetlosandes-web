@@ -144,12 +144,14 @@ function citasDeEjemplo(a, hoy) {
 }
 
 // Lista de precios, inventario y algunas cuentas de ejemplo (para ver caja y panel gerencial con datos).
+const PELU_EJEMPLO = [['Baño perro pequeño', 'Servicio', 'Peluquería', 14000, 2500], ['Baño gato', 'Servicio', 'Peluquería', 18000, 3000],
+  ['Corte de uñas', 'Servicio', 'Peluquería', 5000, 300], ['Limpieza de oídos', 'Servicio', 'Peluquería', 5000, 500], ['Deslanado', 'Servicio', 'Peluquería', 12000, 1500]];
 const PRECIOS_EJEMPLO = [
   ['Consulta general', 'Servicio', 'Consulta', 25000, 0], ['Consulta de urgencia', 'Servicio', 'Consulta', 40000, 0], ['Control', 'Servicio', 'Consulta', 15000, 0],
   ['Esterilización gata', 'Servicio', 'Cirugía', 120000, 35000], ['Esterilización perra (hasta 20 kg)', 'Servicio', 'Cirugía', 180000, 50000], ['Limpieza dental', 'Servicio', 'Cirugía', 90000, 20000],
   ['Día de hospitalización', 'Servicio', 'Hospitalización', 45000, 10000], ['Día de UCI', 'Servicio', 'Hospitalización', 95000, 25000], ['Hemograma', 'Servicio', 'Laboratorio', 18000, 7000], ['Perfil bioquímico', 'Servicio', 'Laboratorio', 32000, 12000],
   ['Radiografía (2 proyecciones)', 'Servicio', 'Imagenología', 35000, 8000], ['Ecografía abdominal', 'Servicio', 'Imagenología', 40000, 5000],
-  ['Baño y corte perro mediano', 'Servicio', 'Peluquería', 22000, 4000]];
+  ['Baño y corte perro mediano', 'Servicio', 'Peluquería', 22000, 4000], ...PELU_EJEMPLO];
 const STOCK_EJEMPLO = [
   ['Óctuple', 'Vacuna', 'Farmacia', 18000, 6500, 10, 'A123', 200, 14], ['Antirrábica', 'Vacuna', 'Farmacia', 15000, 4200, 10, 'R552', 120, 9],
   ['Triple felina', 'Vacuna', 'Farmacia', 18000, 7000, 6, 'TF88', 40, 3], ['Bravecto 10-20 kg', 'Antiparasitario', 'Farmacia', 32000, 21000, 4, 'BV19', 300, 6],
@@ -222,6 +224,32 @@ function hospitalDeEjemplo(bd) {
   return { hospitalizaciones: [hosp1, hosp2].filter(Boolean), cirugias, examenes };
 }
 
+// Clientes de ejemplo: peluquería del día, una hora pedida desde el portal, presupuestos y puntos activados.
+function clientesDeEjemplo(bd) {
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const a = (dias, h = 10, m = 0) => { const d = new Date(hoy); d.setDate(d.getDate() + dias); d.setHours(h, m); return d.toISOString(); };
+  const productos = bd.productos || [];
+  PELU_EJEMPLO.forEach(([nombre, tipo, area, precio, costo]) => { if (!productos.some(p => p.nombre === nombre)) productos.push({ id: uuid(), nombre, tipo, area, precio, costo, controla_stock: false, stock_minimo: 0, unidad: 'unidad', activo: true, creado: a(-1) }); });
+  const P = n => productos.find(p => p.nombre === n);
+  const sv = (...ns) => ns.map(P).filter(Boolean).map(p => ({ producto_id: p.id, nombre: p.nombre, precio: p.precio }));
+  const [p1, p2, p3] = bd.pacientes || [];
+  const pelu = [];
+  const reg = (p, h, m, servicios, estado, extra = {}) => p && pelu.push({ id: uuid(), paciente_id: p.id, fecha: a(0, h, m), servicios, precio: servicios.reduce((s, x) => s + x.precio, 0), estado, peluquero: 'Daniela Soto', fotos: [], cobrado: false, creado: a(-2), ...extra });
+  reg(p2, 9, 30, sv('Baño y corte perro mediano', 'Corte de uñas'), 'listo', { comportamiento: 'Tranquilo', indicaciones: 'Corte cachorro, dejar orejas largas', observaciones: 'Oído derecho con cerumen' });
+  reg(p1, 11, 0, sv('Baño perro pequeño', 'Limpieza de oídos'), 'en_proceso', { comportamiento: 'Nervioso' });
+  reg(p3, 15, 0, sv('Deslanado', 'Baño y corte perro mediano'), 'agendado', { comportamiento: 'Requiere bozal' });
+  const t1 = p1 ? (bd.tutores || []).find(t => t.id === p1.tutor_id) : null;
+  const solicitudes = p1 ? [{ id: uuid(), clinica_id: bd.clinicas?.[0]?.id, paciente_id: p1.id, tutor_id: p1.tutor_id, servicio: 'Vacuna', dia: a(2).slice(0, 10), franja: 'Tarde', motivo: 'Le toca la antirrábica', estado: 'pendiente', creado: a(-1, 20) }] : [];
+  const it = (n, c = 1) => { const p = P(n); return p && { id: uuid(), producto_id: p.id, nombre: p.nombre, area: p.area, cantidad: c, precio: p.precio, descuento: 0 }; };
+  const presupuestos = [];
+  if (p3) { const items = [it('Limpieza dental'), it('Hemograma'), it('Perfil bioquímico'), it('Día de hospitalización')].filter(Boolean);
+    presupuestos.push({ id: uuid(), paciente_id: p3.id, tutor_id: p3.tutor_id, fecha: a(-1, 12), titulo: 'Limpieza dental con exámenes previos', items, total: items.reduce((s, i) => s + i.precio * i.cantidad, 0), validez_dias: 15, estado: 'enviado', notas: 'Incluye anestesia inhalatoria y control a los 7 días.', creado: a(-1, 12) }); }
+  if (p1 && t1) { const items = [it('Esterilización perra (hasta 20 kg)'), it('Collar isabelino M'), it('Control')].filter(Boolean);
+    presupuestos.push({ id: uuid(), paciente_id: p1.id, tutor_id: p1.tutor_id, fecha: a(-3, 10), titulo: 'Esterilización', items, total: items.reduce((s, i) => s + i.precio * i.cantidad, 0), validez_dias: 30, estado: 'enviado', creado: a(-3, 10) }); }
+  if (bd.clinicas?.[0] && bd.clinicas[0].puntos_pct == null) bd.clinicas[0].puntos_pct = 1;
+  return { productos, peluqueria: pelu, solicitudes, presupuestos, campanas: [] };
+}
+
 // Un cierre de ejemplo: Navidad, toda la clínica.
 function bloqueosDeEjemplo() {
   const y = new Date().getFullYear();
@@ -233,6 +261,7 @@ export function demo() {
   bd.bloqueos ||= bloqueosDeEjemplo();
   if (!bd.productos) Object.assign(bd, gestionDeEjemplo(bd));
   if (!bd.hospitalizaciones) Object.assign(bd, hospitalDeEjemplo(bd));
+  if (!bd.peluqueria) Object.assign(bd, clientesDeEjemplo(bd));
   const grabar = () => localStorage.setItem(CLAVE, JSON.stringify(bd));
   grabar();
   const copia = x => JSON.parse(JSON.stringify(x));
@@ -244,9 +273,15 @@ export function demo() {
     grabar(); return copia(fila);
   };
   const contiene = (a, q) => String(a || '').toLowerCase().includes(q);
+  const puntosDemo = tid => {
+    const pct = Number(bd.clinicas[0]?.puntos_pct || 0); if (!pct) return 0;
+    const suyas = (bd.cuentas || []).filter(c => c.tutor_id === tid && c.estado !== 'anulada');
+    const usados = suyas.flatMap(c => c.items || []).filter(i => i.nombre === 'Canje de puntos').reduce((s, i) => s - i.precio * i.cantidad, 0);
+    return Math.max(0, Math.floor(suyas.reduce((s, c) => s + Number(c.pagado || 0), 0) * pct / 100) - usados);
+  };
   return {
     demo: true,
-    reiniciar() { bd = semilla(); Object.assign(bd, gestionDeEjemplo(bd), hospitalDeEjemplo(bd)); grabar(); },
+    reiniciar() { bd = semilla(); Object.assign(bd, gestionDeEjemplo(bd), hospitalDeEjemplo(bd)); Object.assign(bd, clientesDeEjemplo(bd)); grabar(); },
     async clinica() { return copia(bd.clinicas[0]); },
     guardarClinica: async c => guardar('clinicas', c),
     async citas(desde, hasta) {
@@ -312,8 +347,29 @@ export function demo() {
           veterinario: bd.perfiles.find(x => x.id === k.veterinario_id)?.nombre })),
         vacunas: bd.vacunas.filter(v => v.paciente_id === p.id),
         documentos: bd.documentos.filter(d => d.paciente_id === p.id),
-        citas: bd.citas.filter(c => c.paciente_id === p.id && new Date(c.inicio) > new Date(Date.now() - 864e5) && ['agendada', 'confirmada'].includes(c.estado))
-      })));
+        citas: bd.citas.filter(c => c.paciente_id === p.id && new Date(c.inicio) > new Date(Date.now() - 864e5) && ['agendada', 'confirmada'].includes(c.estado)),
+        examenes: (bd.examenes || []).filter(e => e.paciente_id === p.id && e.visible_tutor && e.estado === 'listo'),
+        presupuestos: (bd.presupuestos || []).filter(x => x.paciente_id === p.id && x.estado !== 'borrador'),
+        solicitudes: (bd.solicitudes || []).filter(x => x.paciente_id === p.id && new Date(x.creado) > new Date(Date.now() - 30 * 864e5)).sort((a, b) => b.creado.localeCompare(a.creado)),
+        puntos: puntosDemo(p.tutor_id)
+      })).map(m => ({ ...m, clinica: { ...m.clinica, puntos_pct: cl.puntos_pct || 0 } })));
+    },
+    // El tutor pide hora y responde presupuestos (modo prueba): mismas reglas que las funciones de la base.
+    async pedirHora(correo, { paciente_id, dia, franja, servicio, motivo }) {
+      const mios = new Set(bd.tutores.filter(t => (t.correo || '').toLowerCase() === correo.toLowerCase()).map(t => t.id));
+      const p = bd.pacientes.find(x => x.id === paciente_id && mios.has(x.tutor_id));
+      if (!p) throw new Error('Mascota no encontrada');
+      if (!dia || dia < new Date().toISOString().slice(0, 10)) throw new Error('Elige un día desde hoy en adelante');
+      bd.solicitudes ||= [];
+      if (bd.solicitudes.filter(s => s.tutor_id === p.tutor_id && s.estado === 'pendiente').length >= 3) throw new Error('Ya tienes 3 solicitudes pendientes. La clínica te contactará pronto.');
+      guardar('solicitudes', { paciente_id: p.id, tutor_id: p.tutor_id, servicio: servicio || 'Consulta', dia, franja: ['Mañana', 'Tarde'].includes(franja) ? franja : 'Cualquiera', motivo: motivo || null, estado: 'pendiente' });
+    },
+    async responderPresupuesto(correo, id, acepta, nombre) {
+      if (!String(nombre || '').trim()) throw new Error('Escribe tu nombre');
+      const mios = new Set(bd.tutores.filter(t => (t.correo || '').toLowerCase() === correo.toLowerCase()).map(t => t.id));
+      const x = (bd.presupuestos || []).find(y => y.id === id && y.estado === 'enviado' && mios.has(bd.pacientes.find(p => p.id === y.paciente_id)?.tutor_id));
+      if (!x) throw new Error('Este presupuesto ya no está disponible');
+      guardar('presupuestos', { id, estado: acepta ? 'aceptado' : 'rechazado', respuesta_nombre: nombre.trim(), respondido: new Date().toISOString() });
     },
     // El tutor actualiza sus datos (modo prueba): mismas reglas que la función actualizar_mis_datos de la base.
     async actualizarMisDatos(correo, p) {

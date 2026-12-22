@@ -3,8 +3,8 @@
 // Si dos personas cambian lo mismo sin conexión, queda el último cambio que llega.
 
 const TABLAS = ['clinicas', 'perfiles', 'invitaciones', 'tutores', 'pacientes', 'consultas', 'vacunas', 'citas', 'documentos', 'bloqueos',
-  'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes'];
-const OPCIONALES = new Set(['bloqueos', 'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes']);              // tablas agregadas después: si faltan en la base, se omiten
+  'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes', 'presupuestos', 'peluqueria', 'solicitudes', 'campanas'];
+const OPCIONALES = new Set(['bloqueos', 'productos', 'movimientos', 'cuentas', 'cierres_caja', 'hospitalizaciones', 'cirugias', 'examenes', 'presupuestos', 'peluqueria', 'solicitudes', 'campanas']);              // tablas agregadas después: si faltan en la base, se omiten
 const SOLO_ACTUALIZAR = new Set(['clinicas', 'perfiles']);   // filas que solo se editan, nunca se crean desde la app
 const uuid = () => crypto.randomUUID();
 const copia = x => (x == null ? x : JSON.parse(JSON.stringify(x)));
@@ -14,7 +14,7 @@ const esErrorDeRed = e => !navigator.onLine || /fetch|network|Failed|Load failed
 
 function abrir(nombre) {
   return new Promise((ok, mal) => {
-    const r = indexedDB.open(nombre, 4);
+    const r = indexedDB.open(nombre, 5);
     r.onupgradeneeded = () => {
       const d = r.result;
       TABLAS.forEach(t => { if (!d.objectStoreNames.contains(t)) d.createObjectStore(t, { keyPath: 'id' }); });

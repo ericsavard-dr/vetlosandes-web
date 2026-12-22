@@ -348,3 +348,21 @@ ul.bitacora{padding-left:18px;margin:6px 0}ul.bitacora li{margin:3px 0;font-size
 .adjunto{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .adjunto img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--borde)}
 dialog h3{font-size:15px;margin:16px 0 6px;color:var(--azul)}
+
+/* Clientes, peluquería y portal */
+.tablero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:8px}
+.tablero section{background:var(--agua);border-radius:12px;padding:10px;min-height:120px}
+.tablero h2{font-size:14px;margin:2px 0 8px}
+.tablero .item{width:100%;margin-bottom:8px;text-align:left;cursor:pointer}
+@media (max-width:900px){.tablero{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.tablero{grid-template-columns:1fr}}
+.item.hecho{opacity:.6}
+.aviso-sol{display:block;background:#fff4e5;border:1px solid #f5c98b;color:#7a4a00;border-radius:10px;padding:10px 12px;margin:6px 0 10px;text-decoration:none}
+.tarjeta.puntos{display:flex;flex-direction:column;gap:2px;background:linear-gradient(135deg,#fff8e6,#eef8fb);border:1px solid #f0d58a}
+.tarjeta.puntos b{font-size:20px;color:#8a6100}
+.chip.nivel.oro{background:#fff1c2;color:#7a5600}.chip.nivel.plata{background:#eceff3;color:#4a5361}.chip.nivel.bronce{background:#f7e3d4;color:#7a4320}
+label.check{display:flex;gap:6px;align-items:center;flex-direction:row;font-weight:400}
+label.check input{width:auto}
+details.examen-portal summary{cursor:pointer;list-style:none}
+details.examen-portal[open] summary{margin-bottom:8px}
+.pres-portal .fila{flex-wrap:nowrap}

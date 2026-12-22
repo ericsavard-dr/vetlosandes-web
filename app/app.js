@@ -6,6 +6,7 @@ import { abrirPanelVendedor } from './vendedor.js';
 import { crearLocal } from './local.js';
 import { crearGestion, pesos } from './gestion.js';
 import { crearHospital } from './hospital.js';
+import { crearClientes, SERVICIOS_PORTAL, ESTADOS_PRES } from './clientes.js';
 import { montarBianca } from './bianca.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
 
@@ -89,7 +90,9 @@ const ICONOS = {
   caja: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
   inventario: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
   panel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  hospital: '<path d="M3 20h18M5 20V8h14v12M9 4h6v4H9zM12 11v6M9 14h6"/>'
+  hospital: '<path d="M3 20h18M5 20V8h14v12M9 4h6v4H9zM12 11v6M9 14h6"/>',
+  peluqueria: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
+  clientes: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
 
@@ -116,6 +119,10 @@ const gestion = crearGestion({ get db() { return db; }, get yo() { return yo; },
 // Hospitalización, UCI, cirugías y exámenes (hospital.js).
 const hospital = crearHospital({ get db() { return db; }, get yo() { return yo; }, get clinica() { return clinica; }, get equipo() { return equipo; },
   esc, dialogo, avisar, intentar, datosForm, fechaISO, fechaCorta, fechaHora, opciones, gestion, mostrar: () => mostrar() });
+// Presupuestos, peluquería, horas pedidas desde el portal, campañas y fidelización (clientes.js).
+const clientes = crearClientes({ get db() { return db; }, get yo() { return yo; }, get clinica() { return clinica; }, get equipo() { return equipo; },
+  esc, dialogo, avisar, intentar, datosForm, fechaISO, fechaCorta, fechaHora, opciones, gestion, numeroWA, mostrar: () => mostrar(),
+  agendarCita: (c, alGuardar) => dialogoCita(c, alGuardar), refrescar: () => refrescarDatos() });
 const configurado = SUPABASE_URL && SUPABASE_ANON_KEY;
 const llegoDeInvitacion = /type=(invite|recovery)/.test(location.hash);
 
@@ -165,7 +172,9 @@ async function entrar(usuario) {
       const { data: tutor } = await sb.rpc('soy_tutor');
       if (tutor) return abrirPortalTutor(async () => (await sb.rpc('mi_historial')).data || [], () => sb.auth.signOut().then(() => location.reload()),
         async (mensajes, paciente_id) => { const { data, error } = await sb.functions.invoke('bianca', { body: { mensajes, paciente_id } }); if (error || !data?.texto) throw error || new Error('sin respuesta'); return data.texto; },
-        async p => { const { error } = await sb.rpc('actualizar_mis_datos', { p }); if (error) throw error; });
+        async p => { const { error } = await sb.rpc('actualizar_mis_datos', { p }); if (error) throw error; },
+        { pedirHora: async x => { const { error } = await sb.rpc('pedir_hora', { p_paciente: x.paciente_id, p_dia: x.dia, p_franja: x.franja, p_servicio: x.servicio, p_motivo: x.motivo }); if (error) throw error; },
+          responderPresupuesto: async (id, acepta, nombre) => { const { error } = await sb.rpc('responder_presupuesto', { p_id: id, p_acepta: acepta, p_nombre: nombre }); if (error) throw error; } });
       return pantallaCrearClinica(usuario);
     }
     await db.sincronizar();
@@ -336,7 +345,8 @@ function pantallaNuevaClave() {
 // ================= Navegación =================
 const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaPaciente, recordatorios: vistaRecordatorios, equipo: vistaEquipo, clinica: vistaClinica,
   caja: (el, r) => gestion.vistaCaja(el, r), inventario: (el, r) => gestion.vistaInventario(el, r), panel: (el, r) => gestion.vistaPanel(el, r),
-  hospital: (el, r) => hospital.vistaHospital(el, r) };
+  hospital: (el, r) => hospital.vistaHospital(el, r),
+  peluqueria: (el, r) => clientes.vistaPeluqueria(el, r), clientes: (el, r) => clientes.vistaClientes(el, r) };
 function arrancarRutas() {
   window.onhashchange = mostrar;
   if (!/^#\//.test(location.hash)) history.replaceState(null, '', '#/agenda');
@@ -353,7 +363,7 @@ function logoClinica(logo, tam = '') {
   return logo ? `<img class="logo-clinica ${tam}" src="${esc(logo)}" alt="Logo de la clínica">` : `<span class="logo-clinica sin-logo ${tam}">Tu logo</span>`;
 }
 function marco(activa) {
-  const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['hospital', 'Hospital'], ['caja', 'Caja'], ['inventario', 'Inventario'],
+  const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['hospital', 'Hospital'], ['peluqueria', 'Peluquería'], ['caja', 'Caja'], ['inventario', 'Inventario'], ['clientes', 'Clientes'],
     ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo'], ['clinica', 'Clínica']];
   $app.innerHTML = `<div class="marco">
     <nav class="menu">
@@ -509,9 +519,11 @@ async function vistaAgenda(el, r) {
       <div class="segmento" role="group" aria-label="Vista">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([v, t]) => `<a href="${irA(dia, v)}" class="${v === modo ? 'activo' : ''}">${t}</a>`).join('')}</div>
       <div class="segmento vets" role="group" aria-label="Profesional"><a href="${irA(dia, modo, '')}" class="${quien ? '' : 'activo'}">Todos</a>${todos.map(v => `<a href="${irA(dia, modo, v)}" class="${v === quien ? 'activo' : ''}"><span class="punto" style="background:${colorVet(v)}"></span>${esc(v)}</a>`).join('')}</div>
     </div>
+    <div id="aviso-sol"></div>
     <p class="sutil" style="margin:4px 0 12px">${esc(titulo)}${modo !== 'dia' ? ` · ${total} cita${total === 1 ? '' : 's'}${quien ? ' de ' + esc(quien) : ''}` : ''}</p>
     ${cuerpo}`;
   el.querySelector('#fecha').onchange = e => e.target.value && (location.hash = irA(deISO(e.target.value)));
+  clientes.pendientes().then(n => { if (n) el.querySelector('#aviso-sol').innerHTML = `<a class="aviso-sol" href="#/clientes?t=solicitudes"><b>${n} hora${n > 1 ? 's' : ''} pedida${n > 1 ? 's' : ''} desde el portal</b> · toca para agendar</a>`; }).catch(() => {});
   el.querySelector('#nueva').onclick = () => dialogoCita({ inicio: `${fechaISO(dia)}T09:00`, veterinario: quien || yo.agenda_nombre || vets[0] });
   el.querySelectorAll('[data-cita]').forEach(b => b.onclick = e => { e.preventDefault(); dialogoCita(citas.find(c => c.id === b.dataset.cita)); });
   el.querySelector('#cerrar-agenda')?.addEventListener('click', () => dialogoCierre({ desde: fechaISO(dia), hasta: fechaISO(dia), veterinario: quien || null }, bloqueos));
@@ -779,7 +791,7 @@ async function vistaPaciente(el, r) {
   const pestana = r.params.get('t') || 'consultas';
   const dato = (k, v) => v ? `<div><span>${k}</span>${esc(v)}</div>` : '';
   el.innerHTML = `<div class="cabecera"><h1>${esc(p.nombre)} <span class="chip">${esc(p.especie)}</span>${p.fallecido ? ' <span class="chip cancelada">Fallecido</span>' : ''}</h1>
-      <div class="fila"><button class="btn sec" id="editar">Editar</button><button class="btn sec" id="cobrar">Cuenta<span id="saldo-pac"></span></button><button class="btn" id="agendar">Agendar cita</button></div></div>
+      <div class="fila"><button class="btn sec" id="editar">Editar</button><button class="btn sec" id="cobrar">Cuenta<span id="saldo-pac"></span></button><button class="btn sec" id="presupuesto">Presupuesto</button><button class="btn" id="agendar">Agendar cita</button></div></div>
     <div class="tarjeta"><div class="ficha-datos">
       ${dato('Raza', p.raza)}${dato('Sexo', p.sexo ? p.sexo + (p.esterilizado ? ' (esterilizado)' : '') : '')}
       ${dato('Edad', p.nacimiento ? `${edad(p.nacimiento)} · ${fechaCorta(p.nacimiento)}` : '')}${dato('Color', p.color)}${dato('Microchip', p.chip)}
@@ -798,7 +810,7 @@ async function vistaPaciente(el, r) {
       ${hermanos.length > 1 ? `<p class="sutil" style="margin:8px 0 0">Otras mascotas: ${hermanos.filter(h => h.id !== p.id).map(h => `<a href="#/paciente/${h.id}">${esc(h.nombre)}</a>`).join(', ')}</p>` : ''}
       <button class="btn chico sec" id="otra" style="margin-top:8px">+ Otra mascota de este tutor</button></div>` : ''}
     <div class="pestanas">
-      ${[['consultas', `Consultas (${consultas.length})`], ['vacunas', `Vacunas y antiparasitarios (${vacunas.length})`], ['documentos', `Recetas y órdenes (${documentos.length})`], ['examenes', 'Exámenes'], ['hospital', 'Hospital y cirugías'], ['citas', `Citas (${citas.length})`]]
+      ${[['consultas', `Consultas (${consultas.length})`], ['vacunas', `Vacunas y antiparasitarios (${vacunas.length})`], ['documentos', `Recetas y órdenes (${documentos.length})`], ['examenes', 'Exámenes'], ['hospital', 'Hospital y cirugías'], ['clientes', 'Presupuestos y peluquería'], ['citas', `Citas (${citas.length})`]]
         .map(([k, txt]) => `<button data-t="${k}" class="${k === pestana ? 'activo' : ''}">${txt}</button>`).join('')}
     </div><div id="pest"></div>`;
   const pest = el.querySelector('#pest');
@@ -854,6 +866,9 @@ async function vistaPaciente(el, r) {
         e.target.disabled = false;
       });
       pest.querySelectorAll('[data-v]').forEach(b => b.onclick = () => dialogoVacuna(vacunas.find(v => v.id === b.dataset.v)));
+    } else if (k === 'clientes') {
+      pest.innerHTML = '<p class="cargando">Cargando…</p>';
+      clientes.pestanaFicha(pest, p).catch(e => { pest.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; });
     } else if (k === 'examenes' || k === 'hospital') {
       pest.innerHTML = '<p class="cargando">Cargando…</p>';
       hospital.pestanaFicha(pest, p, k).catch(e => { pest.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; });
@@ -868,6 +883,7 @@ async function vistaPaciente(el, r) {
   pintar(pestana);
   el.querySelector('#editar').onclick = () => dialogoPaciente(p);
   el.querySelector('#cobrar').onclick = async () => gestion.dialogoCuenta(await gestion.cuentaDe(p), { paciente: p });
+  el.querySelector('#presupuesto').onclick = () => clientes.dialogoPresupuesto(null, p);
   gestion.saldoPaciente(p.id).then(n => { if (n > 0) el.querySelector('#saldo-pac').innerHTML = ` <span class="chip vencida">debe ${pesos(n)}</span>`; });
   el.querySelector('#ed-tutor')?.addEventListener('click', () => dialogoTutor(t));
   el.querySelector('#otra')?.addEventListener('click', () => dialogoPaciente({}, t));
@@ -1283,12 +1299,33 @@ function dialogoMisDatos(datos, guardar) {
   });
 }
 
-function portalDemo() {
-  const d = demo();
-  abrirPortalTutor(async () => d.miHistorial('camila@example.com'), () => location.reload(), null, async p => d.actualizarMisDatos('camila@example.com', p));
+const pesosP = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+// El tutor pide una hora: elige qué necesita, el día y si prefiere mañana o tarde. La clínica confirma la hora exacta.
+function dialogoPedirHora(p, enviar) {
+  const manana = fechaISO(sumarDias(new Date(), 1));
+  dialogo(`<h2>Pedir hora para ${esc(p.nombre)}</h2><form class="grid" id="f-hora">
+    <label>¿Qué necesitas?<select name="servicio">${opciones(SERVICIOS_PORTAL, 'Consulta')}</select></label>
+    <label>Día que prefieres<input type="date" name="dia" min="${manana}" value="${manana}" required></label>
+    <label>Horario<select name="franja">${opciones(['Mañana', 'Tarde', 'Cualquiera'], 'Cualquiera')}</select></label>
+    <label class="ancho">Cuéntanos el motivo (opcional)<textarea name="motivo" maxlength="500" placeholder="Ej: le toca la vacuna, cojea de la pata trasera…"></textarea></label>
+    <p class="ancho sutil" style="margin:0">La clínica te confirmará la hora exacta y la verás aquí en tu portal.</p>
+    <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Enviar solicitud</button></div></form>`, d => {
+    const f = d.querySelector('#f-hora');
+    f.onsubmit = async e => {
+      e.preventDefault(); const v = datosForm(f);
+      try { await enviar({ paciente_id: p.id, ...v }); d.close(); avisar('Solicitud enviada. La clínica te confirmará la hora.'); }
+      catch (err) { avisar(err.message, true); }
+    };
+  });
 }
 
-async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos = null) {
+function portalDemo() {
+  const d = demo();
+  abrirPortalTutor(async () => d.miHistorial('camila@example.com'), () => location.reload(), null, async p => d.actualizarMisDatos('camila@example.com', p),
+    { pedirHora: async x => d.pedirHora('camila@example.com', x), responderPresupuesto: async (id, acepta, nombre) => d.responderPresupuesto('camila@example.com', id, acepta, nombre) });
+}
+
+async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos = null, acc = {}) {
   $app.innerHTML = '<p class="cargando">Cargando el historial de tus mascotas…</p>';
   let datos;
   try { datos = await cargar(); } catch (e) { $app.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; return; }
@@ -1316,13 +1353,28 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos 
         ${p.alergias ? `<p style="margin:10px 0 0"><span class="chip cancelada">Alergias</span> ${esc(p.alergias)}</p>` : ''}
         <div class="fila" style="margin-top:10px">${wa ? `<a class="btn chico wa" href="https://wa.me/${wa}" target="_blank" rel="noopener">Escribir a la clínica</a>` : ''}
           ${c.telefono ? `<a class="btn chico sec" href="tel:${esc(c.telefono.replace(/[^\d+]/g, ''))}">Llamar</a>` : ''}
-          ${c.sitio_web ? `<a class="btn chico sec" href="${esc(c.sitio_web)}" target="_blank" rel="noopener">Reservar hora</a>` : ''}
+          ${acc.pedirHora && !p.fallecido ? '<button class="btn chico" id="p-hora">Pedir hora</button>' : c.sitio_web ? `<a class="btn chico sec" href="${esc(c.sitio_web)}" target="_blank" rel="noopener">Reservar hora</a>` : ''}
           ${m.vacunas.length ? '<button class="btn chico sec" id="p-carnet">Carnet de vacunas</button>' : ''}</div></div>
       ${m.citas.length ? `<h2>Próximas citas</h2><div class="lista">${m.citas.map(ci => `<div class="item"><span class="hora">${horaDe(new Date(ci.inicio))}</span>
         <span class="crece"><b>${esc(mayus(fechaLarga(new Date(ci.inicio))))}</b><span>${esc(ci.veterinario)}${ci.motivo ? ' · ' + esc(ci.motivo) : ''}</span></span>
         <span class="chip ${ci.estado}">${ESTADOS[ci.estado]}</span></div>`).join('')}</div>` : ''}
       ${proximas.length ? `<h2>Próximas vacunas y antiparasitarios</h2><div class="lista">${proximas.map(v => `<div class="item"><span class="crece"><b>${esc(v.producto)}</b><span>${esc(v.tipo)}</span></span>
         <span class="chip">${esc(fechaCorta(v.proxima))}</span></div>`).join('')}</div>` : ''}
+      ${c.puntos_pct > 0 ? `<div class="tarjeta puntos"><b>${Number(m.puntos || 0).toLocaleString('es-CL')} puntos</b><span class="sutil">Equivalen a $${Number(m.puntos || 0).toLocaleString('es-CL')} de descuento. Cada compra suma el ${c.puntos_pct}%. Pídelo en tu próxima visita.</span></div>` : ''}
+      ${(m.solicitudes || []).length ? `<h2>Horas que pediste</h2><div class="lista">${m.solicitudes.map(s => `<div class="item"><span class="crece"><b>${esc(s.servicio)} · ${esc(fechaCorta(s.dia))} (${esc(s.franja.toLowerCase())})</b>
+        <span class="sutil">${s.estado === 'pendiente' ? 'La clínica te confirmará la hora exacta.' : esc(s.respuesta || '')}</span></span>
+        <span class="chip ${s.estado === 'agendada' ? 'confirmada' : s.estado === 'rechazada' ? 'cancelada' : 'agendada'}">${s.estado === 'pendiente' ? 'Pendiente' : s.estado === 'agendada' ? 'Agendada' : 'No disponible'}</span></div>`).join('')}</div>` : ''}
+      ${(m.presupuestos || []).length ? `<h2>Presupuestos</h2><div class="lista">${m.presupuestos.map((x, i) => `<div class="item pres-portal"><span class="crece"><b>${esc(x.titulo)} · ${pesosP(x.total)}</b>
+        <span class="sutil">${esc(fechaCorta(String(x.fecha).slice(0, 10)))} · ${esc((x.items || []).map(it => it.nombre).join(', '))}</span>${x.notas ? `<span class="sutil">${esc(x.notas)}</span>` : ''}</span>
+        ${x.estado === 'enviado' && acc.responderPresupuesto ? `<span class="fila"><button class="btn chico" data-pa="${i}">Aceptar</button><button class="btn chico sec" data-pr="${i}">Rechazar</button></span>`
+          : `<span class="chip ${x.estado === 'rechazado' ? 'cancelada' : 'confirmada'}">${x.estado === 'convertido' ? 'Aceptado' : ESTADOS_PRES[x.estado]}</span>`}</div>`).join('')}</div>` : ''}
+      ${(m.examenes || []).length ? `<h2>Resultados de exámenes</h2>${m.examenes.map(e => `<details class="tarjeta examen-portal"><summary><b>${esc(e.examen)}</b> <span class="sutil">· ${esc(fechaCorta(String(e.fecha).slice(0, 10)))}</span></summary>
+        ${(e.resultados || []).filter(r => r.valor !== '' && r.valor != null).length ? `<div class="v-tabla"><table><thead><tr><th>Parámetro</th><th>Resultado</th><th>Referencia</th></tr></thead><tbody>${e.resultados.filter(r => r.valor !== '' && r.valor != null).map(r => {
+          const fuera = r.min != null && r.max != null && !isNaN(Number(r.valor)) && (Number(r.valor) < r.min || Number(r.valor) > r.max);
+          return `<tr class="${fuera ? 'malo' : ''}"><td>${esc(r.parametro)}</td><td>${esc(r.valor)} ${esc(r.unidad || '')}</td><td class="sutil">${r.min != null ? esc(r.min + ' – ' + r.max) : ''}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+        ${e.informe ? `<p style="white-space:pre-wrap">${esc(e.informe)}</p>` : ''}
+        ${(e.adjuntos || []).length ? `<div class="adjuntos">${e.adjuntos.map(a => /^data:image/.test(a.data) ? `<a class="adjunto" href="${esc(a.data)}" download="${esc(a.nombre)}"><img src="${esc(a.data)}" alt=""></a>` : `<a class="btn chico sec" href="${esc(a.data)}" download="${esc(a.nombre)}">${esc(a.nombre)}</a>`).join('')}</div>` : ''}
+        <p class="sutil">Tu veterinario te explicará estos resultados. Ante cualquier duda, escribe a la clínica.</p></details>`).join('')}` : ''}
       <h2>Historial</h2>
       ${hitos.length ? `<div class="linea">${hitos.map((h, i) => h.tipo === 'consulta' ? `<div class="hito tarjeta consulta"><h3>${esc(fechaHora(h.k.fecha))} · ${esc(h.k.motivo || 'Consulta')}</h3>
           <span class="sutil">${esc(h.k.veterinario || '')}</span>
@@ -1344,6 +1396,16 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos 
     marcar('.portal .tarjeta .fila', 'b-contacto'); marcar('.mascotas', 'b-mascotas'); marcar('.hito.doc', 'b-documentos'); marcar('.linea details.diagramas', 'b-mapa');
     $app.querySelectorAll('.portal > h2').forEach(h => { const t = h.textContent; h.id = /citas/i.test(t) ? 'b-citas' : /vacunas/i.test(t) ? 'b-vacunas' : /Historial/.test(t) ? 'b-historial' : ''; });
     $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { actual = Number(b.dataset.m); pintar(); });
+    const recargar = async () => { datos = await cargar(); pintar(); };
+    document.getElementById('p-hora')?.addEventListener('click', () => dialogoPedirHora(p, async x => { await acc.pedirHora(x); await recargar(); }));
+    const responder = (i, acepta) => {
+      const x = m.presupuestos[i];
+      const nombre = prompt(`${acepta ? 'Aceptar' : 'Rechazar'} "${x.titulo}" por ${pesosP(x.total)}.\nEscribe tu nombre para confirmar:`, m.tutor?.nombre || '');
+      if (!nombre) return;
+      acc.responderPresupuesto(x.id, acepta, nombre).then(() => { avisar(acepta ? '¡Listo! La clínica verá que lo aceptaste.' : 'Respuesta enviada'); return recargar(); }).catch(e => avisar(e.message, true));
+    };
+    $app.querySelectorAll('[data-pa]').forEach(b => b.onclick = () => responder(Number(b.dataset.pa), true));
+    $app.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => responder(Number(b.dataset.pr), false));
     document.getElementById('p-carnet')?.addEventListener('click', async e => {
       e.target.disabled = true;
       try { (await generarCarnet({ clinica: c, paciente: p, tutor: m.tutor || {}, vacunas: m.vacunas, nombreVet: id => m.vacunas.find(v => v.veterinario_id === id)?.veterinario || '' })).save(nombreCarnet(p)); }
