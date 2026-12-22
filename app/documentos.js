@@ -219,7 +219,7 @@ export async function generarCarnet({ clinica = {}, paciente, tutor = {}, vacuna
   for (let i = 1; i <= n; i++) {
     pdf.setPage(i);
     pdf.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...gris)
-      .text(`Emitido el ${new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })} con SaVia · Registro de ${clinica.nombre || 'la clínica'}. Las fechas en rojo indican dosis atrasadas.`, M, H - 10)
+      .text(`Emitido el ${new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })} con SaVetia · Registro de ${clinica.nombre || 'la clínica'}. Las fechas en rojo indican dosis atrasadas.`, M, H - 10)
       .text(`${i} / ${n}`, W - M, H - 10, { align: 'right' });
   }
   return pdf;

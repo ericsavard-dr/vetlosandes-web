@@ -160,7 +160,7 @@ async function entrar(usuario) {
     equipo = await db.perfiles(); yo = equipo.find(p => p.id === usuario.id);
   }
   if (!yo || !yo.activo) {
-    $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
+    $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-marca" src="iconos/savetia-logo.svg" alt="${esc(PRODUCTO)}">
       <h1>Cuenta sin acceso</h1><p>Tu cuenta (${esc(usuario.email || '')}) no está activa en la clínica. Pide al administrador que la active en Equipo.</p>
       <button class="btn sec" id="salir">Cerrar sesión</button></div></div>`;
     document.getElementById('salir').onclick = () => sb.auth.signOut();
@@ -189,7 +189,7 @@ function pintarEstado(e) {
 }
 
 function pantallaCrearClinica(usuario) {
-  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
+  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-marca" src="iconos/savetia-logo.svg" alt="${esc(PRODUCTO)}">
     <h1>Registra tu clínica</h1>
     <p class="sutil">Tu cuenta (${esc(usuario.email)}) aún no pertenece a ninguna clínica. Si te invitaron, pide que usen este mismo correo. Si no, crea la tuya: quedarás como administrador.</p>
     <p class="sutil"><b>¿Eres tutor de una mascota?</b> Pide a tu veterinaria que registre este correo en la ficha de tu mascota y vuelve a entrar para ver su historial.</p>
@@ -217,7 +217,7 @@ function entrarDemo() {
 }
 
 function pantallaSinConfigurar() {
-  $app.innerHTML = `<div class="login"><div class="tarjeta ancha"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
+  $app.innerHTML = `<div class="login"><div class="tarjeta ancha"><img class="logo-marca" src="iconos/savetia-logo.svg" alt="${esc(PRODUCTO)}">
     <p class="sutil" style="text-align:center">Prueba la app con datos de ejemplo que quedan solo en este equipo. Elige cómo quieres verla:</p>
     <div class="versiones">
       <button class="version" id="demo"><b>Clínica veterinaria</b><span>Administrador, veterinario o recepción: agenda, fichas, recetas y equipo.</span></button>
@@ -256,7 +256,7 @@ function dialogoInstalar() {
 }
 
 function pantallaLogin(mensaje = '') {
-  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
+  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-marca" src="iconos/savetia-logo.svg" alt="${esc(PRODUCTO)}">
     <form id="f-login">
       <label id="l-nombre" hidden>Tu nombre<input name="nombre" autocomplete="name"></label>
       <label>Correo<input name="correo" type="email" autocomplete="username" required></label>
@@ -302,7 +302,7 @@ function pantallaLogin(mensaje = '') {
 }
 
 function pantallaNuevaClave() {
-  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-savia" src="iconos/savia-logo.svg" alt="${esc(PRODUCTO)}">
+  $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-marca" src="iconos/savetia-logo.svg" alt="${esc(PRODUCTO)}">
     <h1>Crea tu contraseña</h1>
     <form id="f-clave">
       <label>Tu nombre<input name="nombre" autocomplete="name"></label>
@@ -334,7 +334,7 @@ function ruta() {
   return { nombre: RUTAS[nombre] ? nombre : 'agenda', id, params: new URLSearchParams(qs || '') };
 }
 // Logo de la clínica: lo sube su administrador en Clínica. Sin logo se muestra un espacio en blanco.
-// El logo de SaVia se usa solo en las pantallas de inicio.
+// El logo de SaVetia se usa solo en las pantallas de inicio.
 function logoClinica(logo, tam = '') {
   return logo ? `<img class="logo-clinica ${tam}" src="${esc(logo)}" alt="Logo de la clínica">` : `<span class="logo-clinica sin-logo ${tam}">Tu logo</span>`;
 }

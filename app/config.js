@@ -4,4 +4,4 @@ export const SUPABASE_URL = 'https://wpsmlroumhjwpadnlkvr.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_LpAKt3Q9kTBawWWNzMpZBQ_O-I4IWRl';
 
 // Nombre del producto (se mostrará en la app y en los correos).
-export const PRODUCTO = 'SaVia';
+export const PRODUCTO = 'SaVetia';

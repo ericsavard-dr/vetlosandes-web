@@ -108,7 +108,7 @@ dialog h2{margin-top:0}
 .login{min-height:100vh;display:grid;place-items:center;padding:20px}
 .login .tarjeta{width:min(380px,100%);padding:28px}
 .login img{width:86px;display:block;margin:0 auto 10px}
-.login img.logo-savia{width:210px;margin:-10px auto 0}
+.login img.logo-marca{width:210px;margin:-10px auto 0}
 .login h1{text-align:center;font-size:20px}
 .login form{display:grid;gap:12px}
 
@@ -308,6 +308,6 @@ ul.seguro{padding-left:20px}ul.seguro li{margin:5px 0}
 #bienvenida{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;pointer-events:none;
   background:radial-gradient(circle at 50% 40%,#ffffff 0,#f5f2fe 55%,#e9f6f3 100%);animation:bv-salir .6s ease 3s forwards}
 #bienvenida img{width:min(82vw,82vh,560px);animation:bv-crecer 2.6s cubic-bezier(.16,.84,.24,1) both}
-@keyframes bv-crecer{0%{transform:scale(.12) rotate(-8deg);opacity:0;filter:blur(6px)}30%{opacity:1;filter:blur(0)}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes bv-crecer{0%{transform:scale(.12);opacity:0;filter:blur(6px)}30%{opacity:1;filter:blur(0)}100%{transform:scale(1);opacity:1}}
 @keyframes bv-salir{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#bienvenida img{animation:none}#bienvenida{animation-delay:.8s}}

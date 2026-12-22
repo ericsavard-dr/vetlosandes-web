@@ -25,9 +25,9 @@ jobs:
           npm ci
           npm run android
           cd android && ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../SaVia-0.1.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../SaVetia-0.1.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SaVia-Android
-          path: movil/SaVia-0.1.0.apk
+          name: SaVetia-Android
+          path: movil/SaVetia-0.1.0.apk
           retention-days: 30

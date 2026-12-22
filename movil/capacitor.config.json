@@ -1,6 +1,6 @@
 {
   "appId": "cl.vetlosandes.appveterinaria",
-  "appName": "SaVia",
+  "appName": "SaVetia",
   "webDir": "www",
   "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false }
 }
