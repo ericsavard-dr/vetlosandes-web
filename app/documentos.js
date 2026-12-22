@@ -55,7 +55,7 @@ export async function generarPDF(doc, logo) {
   const k = doc.contenido;
   const pdf = new jsPDF({ unit: 'mm', format: 'letter' });
   const W = 215.9, H = 279.4, M = 18;
-  const azul = [74, 58, 150], gris = [107, 103, 119]; // violeta de la paleta
+  const azul = [22, 96, 126], gris = [107, 103, 119]; // calipso azulado del logo
   let y = M;
 
   // Encabezado
@@ -156,7 +156,7 @@ export async function generarCarnet({ clinica = {}, paciente, tutor = {}, vacuna
   const { jsPDF } = await cargar();
   const pdf = new jsPDF({ unit: 'mm', format: 'letter' });
   const W = 215.9, H = 279.4, M = 16;
-  const morado = [74, 58, 150], calipso = [26, 143, 138], gris = [107, 103, 119], tinta = [22, 32, 43];
+  const morado = [22, 96, 126], calipso = [27, 147, 179], gris = [107, 103, 119], tinta = [22, 32, 43];
   const fc = f => f ? new Date(f + 'T12:00').toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   let y = M, x0 = M;
   if (clinica.logo) {
