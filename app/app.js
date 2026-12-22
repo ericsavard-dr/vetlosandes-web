@@ -4,7 +4,8 @@ import { armarContenido, generarPDF, generarCarnet, nombreCarnet, huella, nuevoC
 import { demo, metricasDemo } from './datos.js';
 import { abrirPanelVendedor } from './vendedor.js';
 import { crearLocal } from './local.js';
-import { crearGestion, pesos, TIPOS_PRODUCTO } from './gestion.js';
+import { crearGestion, pesos } from './gestion.js';
+import { crearHospital } from './hospital.js';
 import { montarBianca } from './bianca.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
 
@@ -87,7 +88,8 @@ const ICONOS = {
   clinica: '<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5M12 9v4M10 11h4"/>',
   caja: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
   inventario: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
-  panel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+  panel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  hospital: '<path d="M3 20h18M5 20V8h14v12M9 4h6v4H9zM12 11v6M9 14h6"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
 
@@ -111,6 +113,9 @@ let db, sb, yo, clinica, equipo = [];
 // Precios, inventario, caja y panel gerencial (gestion.js).
 const gestion = crearGestion({ get db() { return db; }, get yo() { return yo; }, get clinica() { return clinica; }, get equipo() { return equipo; },
   esc, dialogo, avisar, intentar, datosForm, fechaISO, fechaCorta, fechaHora, opciones, mostrar: () => mostrar() });
+// Hospitalización, UCI, cirugías y exámenes (hospital.js).
+const hospital = crearHospital({ get db() { return db; }, get yo() { return yo; }, get clinica() { return clinica; }, get equipo() { return equipo; },
+  esc, dialogo, avisar, intentar, datosForm, fechaISO, fechaCorta, fechaHora, opciones, gestion, mostrar: () => mostrar() });
 const configurado = SUPABASE_URL && SUPABASE_ANON_KEY;
 const llegoDeInvitacion = /type=(invite|recovery)/.test(location.hash);
 
@@ -330,7 +335,8 @@ function pantallaNuevaClave() {
 
 // ================= Navegación =================
 const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaPaciente, recordatorios: vistaRecordatorios, equipo: vistaEquipo, clinica: vistaClinica,
-  caja: (el, r) => gestion.vistaCaja(el, r), inventario: (el, r) => gestion.vistaInventario(el, r), panel: (el, r) => gestion.vistaPanel(el, r) };
+  caja: (el, r) => gestion.vistaCaja(el, r), inventario: (el, r) => gestion.vistaInventario(el, r), panel: (el, r) => gestion.vistaPanel(el, r),
+  hospital: (el, r) => hospital.vistaHospital(el, r) };
 function arrancarRutas() {
   window.onhashchange = mostrar;
   if (!/^#\//.test(location.hash)) history.replaceState(null, '', '#/agenda');
@@ -347,7 +353,7 @@ function logoClinica(logo, tam = '') {
   return logo ? `<img class="logo-clinica ${tam}" src="${esc(logo)}" alt="Logo de la clínica">` : `<span class="logo-clinica sin-logo ${tam}">Tu logo</span>`;
 }
 function marco(activa) {
-  const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['caja', 'Caja'], ['inventario', 'Inventario'],
+  const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['hospital', 'Hospital'], ['caja', 'Caja'], ['inventario', 'Inventario'],
     ['recordatorios', 'Recordatorios'], ['equipo', 'Equipo'], ['clinica', 'Clínica']];
   $app.innerHTML = `<div class="marco">
     <nav class="menu">
@@ -792,7 +798,7 @@ async function vistaPaciente(el, r) {
       ${hermanos.length > 1 ? `<p class="sutil" style="margin:8px 0 0">Otras mascotas: ${hermanos.filter(h => h.id !== p.id).map(h => `<a href="#/paciente/${h.id}">${esc(h.nombre)}</a>`).join(', ')}</p>` : ''}
       <button class="btn chico sec" id="otra" style="margin-top:8px">+ Otra mascota de este tutor</button></div>` : ''}
     <div class="pestanas">
-      ${[['consultas', `Consultas (${consultas.length})`], ['vacunas', `Vacunas y antiparasitarios (${vacunas.length})`], ['documentos', `Recetas y órdenes (${documentos.length})`], ['citas', `Citas (${citas.length})`]]
+      ${[['consultas', `Consultas (${consultas.length})`], ['vacunas', `Vacunas y antiparasitarios (${vacunas.length})`], ['documentos', `Recetas y órdenes (${documentos.length})`], ['examenes', 'Exámenes'], ['hospital', 'Hospital y cirugías'], ['citas', `Citas (${citas.length})`]]
         .map(([k, txt]) => `<button data-t="${k}" class="${k === pestana ? 'activo' : ''}">${txt}</button>`).join('')}
     </div><div id="pest"></div>`;
   const pest = el.querySelector('#pest');
@@ -848,6 +854,9 @@ async function vistaPaciente(el, r) {
         e.target.disabled = false;
       });
       pest.querySelectorAll('[data-v]').forEach(b => b.onclick = () => dialogoVacuna(vacunas.find(v => v.id === b.dataset.v)));
+    } else if (k === 'examenes' || k === 'hospital') {
+      pest.innerHTML = '<p class="cargando">Cargando…</p>';
+      hospital.pestanaFicha(pest, p, k).catch(e => { pest.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; });
     } else {
       pest.innerHTML = '<div class="lista">' + (citas.length ? citas.map(c => `<button class="item" data-ci="${c.id}" style="text-align:left;cursor:pointer">
         <span class="crece"><b>${esc(fechaHora(c.inicio))}</b><span class="sutil">${esc(c.veterinario)}${c.motivo ? ' · ' + esc(c.motivo) : ''}</span></span>

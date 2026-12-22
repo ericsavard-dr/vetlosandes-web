@@ -147,7 +147,7 @@ function citasDeEjemplo(a, hoy) {
 const PRECIOS_EJEMPLO = [
   ['Consulta general', 'Servicio', 'Consulta', 25000, 0], ['Consulta de urgencia', 'Servicio', 'Consulta', 40000, 0], ['Control', 'Servicio', 'Consulta', 15000, 0],
   ['Esterilización gata', 'Servicio', 'Cirugía', 120000, 35000], ['Esterilización perra (hasta 20 kg)', 'Servicio', 'Cirugía', 180000, 50000], ['Limpieza dental', 'Servicio', 'Cirugía', 90000, 20000],
-  ['Día de hospitalización', 'Servicio', 'Hospitalización', 45000, 10000], ['Hemograma', 'Servicio', 'Laboratorio', 18000, 7000], ['Perfil bioquímico', 'Servicio', 'Laboratorio', 32000, 12000],
+  ['Día de hospitalización', 'Servicio', 'Hospitalización', 45000, 10000], ['Día de UCI', 'Servicio', 'Hospitalización', 95000, 25000], ['Hemograma', 'Servicio', 'Laboratorio', 18000, 7000], ['Perfil bioquímico', 'Servicio', 'Laboratorio', 32000, 12000],
   ['Radiografía (2 proyecciones)', 'Servicio', 'Imagenología', 35000, 8000], ['Ecografía abdominal', 'Servicio', 'Imagenología', 40000, 5000],
   ['Baño y corte perro mediano', 'Servicio', 'Peluquería', 22000, 4000]];
 const STOCK_EJEMPLO = [
@@ -190,6 +190,38 @@ function gestionDeEjemplo(bd) {
   return { productos, movimientos, cuentas, cierres_caja: [] };
 }
 
+// Hospital de ejemplo: un paciente hospitalizado, uno en UCI, una cirugía programada y exámenes.
+function hospitalDeEjemplo(bd) {
+  const ahora = Date.now(), h = n => new Date(ahora - n * 36e5).toISOString();
+  const [p1, p2, p3] = bd.pacientes || [];
+  const yo = bd.perfiles?.[0]?.id, arl = bd.perfiles?.[1]?.id;
+  if (!p1) return { hospitalizaciones: [], cirugias: [], examenes: [] };
+  const ind = (t, dosis, via, cada, desdeH) => ({ id: uuid(), tratamiento: t, dosis, via, cada_horas: cada, desde: h(desdeH) });
+  const i1 = ind('Ringer lactato', '60 ml/h', 'IV', null, 30), i2 = ind('Maropitant', '1 mg/kg', 'SC', 24, 30), i3 = ind('Omeprazol', '1 mg/kg', 'IV', 12, 30);
+  const ctl = (horas, temp, fc, fr, dolor, muc, nota) => ({ id: uuid(), fecha: h(horas), tipo: 'Control', temp, fc, fr, dolor, mucosas: muc, nota, por: yo });
+  const hosp1 = { id: uuid(), paciente_id: p1.id, area: 'Hospitalización', cama: 'Jaula 2', ingreso: h(30), estado: 'internado', motivo: 'Gastroenteritis con deshidratación', diagnostico: 'Gastroenteritis aguda',
+    veterinario_id: yo, dias_cobrados: 1, indicaciones: [i1, i2, i3],
+    registros: [ctl(29, 39.6, 128, 28, 4, 'Rosadas', 'Decaída, vómito x1'), { id: uuid(), fecha: h(29), tipo: 'Tratamiento', indicacion_id: i2.id, nota: 'Maropitant 1 mg/kg SC', por: yo },
+      { id: uuid(), fecha: h(17), tipo: 'Tratamiento', indicacion_id: i3.id, nota: 'Omeprazol 1 mg/kg IV', por: yo }, ctl(8, 38.9, 110, 24, 2, 'Rosadas', 'Más animada, acepta agua'),
+      { id: uuid(), fecha: h(6), tipo: 'Alimentación', nota: 'Comió 1/3 de dieta gastrointestinal', por: arl }, ctl(2, 38.7, 104, 22, 1, 'Rosadas', '')] };
+  const hosp2 = p3 ? { id: uuid(), paciente_id: p3.id, area: 'UCI', cama: 'UCI 1', ingreso: h(14), estado: 'internado', motivo: 'Torsión gástrica (postoperatorio)', diagnostico: 'Dilatación-vólvulo gástrico',
+    veterinario_id: arl, dias_cobrados: 0, indicaciones: [ind('Metadona', '0,2 mg/kg', 'IV', 4, 14), ind('Lidocaína CRI', '50 µg/kg/min', 'IV', null, 14), ind('Cefazolina', '22 mg/kg', 'IV', 8, 14)],
+    registros: [ctl(13, 37.2, 168, 36, 6, 'Pálidas', 'Recién salido de pabellón'), ctl(5, 38.1, 142, 30, 4, 'Rosadas', 'Arritmia ocasional'), ctl(1, 38.4, 132, 26, 3, 'Rosadas', '')] } : null;
+  const manana = new Date(); manana.setDate(manana.getDate() + 1); manana.setHours(9, 0, 0, 0);
+  const cirugias = [{ id: uuid(), paciente_id: (p2 || p1).id, fecha: manana.toISOString(), procedimiento: 'Limpieza dental con extracción', estado: 'programada', cirujano_id: yo, asa: 'II', duracion_min: 90,
+      preop: { ayuno: false, examenes: true }, monitoreo: [] },
+    ...(p3 ? [{ id: uuid(), paciente_id: p3.id, fecha: h(16), procedimiento: 'Gastropexia por torsión gástrica', estado: 'realizada', cirujano_id: arl, anestesista: 'Eric Savard', asa: 'IV', duracion_min: 120,
+      preop: { ayuno: false, examenes: true, consentimiento: true, via: true, peso: true }, protocolo: 'Metadona + midazolam, inducción propofol, isoflurano',
+      monitoreo: [{ hora: '22:10', fc: 150, fr: 14, spo2: 97, etco2: 42, temp: 37.4, pas: 98 }, { hora: '22:40', fc: 138, fr: 12, spo2: 98, etco2: 40, temp: 37.0, pas: 104 }],
+      descripcion: 'Estómago rotado 180°, sin necrosis. Gastropexia incisional derecha.', postop: 'UCI, analgesia, ayuno 12 h', consentimiento: null }] : [])];
+  const hemo = [['Hematocrito', '%', 37, 55, 33], ['Hemoglobina', 'g/dL', 12, 18, 11.2], ['Leucocitos', '×10³/µL', 6, 17, 19.8], ['Neutrófilos', '×10³/µL', 3, 11.5, 15.1], ['Plaquetas', '×10³/µL', 200, 500, 310]]
+    .map(([parametro, unidad, min, max, valor]) => ({ parametro, unidad, min, max, valor: String(valor) }));
+  const examenes = [{ id: uuid(), paciente_id: p1.id, tipo: 'Laboratorio', examen: 'Hemograma', fecha: h(28).slice(0, 10), estado: 'listo', laboratorio: '', resultados: hemo,
+      informe: 'Leucocitosis neutrofílica leve, anemia leve.', adjuntos: [], visible_tutor: true, listo_en: h(26) },
+    { id: uuid(), paciente_id: p1.id, tipo: 'Laboratorio', examen: 'Perfil renal', fecha: h(4).slice(0, 10), estado: 'en_proceso', laboratorio: 'Laboratorio externo', resultados: [], adjuntos: [] }];
+  return { hospitalizaciones: [hosp1, hosp2].filter(Boolean), cirugias, examenes };
+}
+
 // Un cierre de ejemplo: Navidad, toda la clínica.
 function bloqueosDeEjemplo() {
   const y = new Date().getFullYear();
@@ -200,6 +232,7 @@ export function demo() {
   let bd = JSON.parse(localStorage.getItem(CLAVE) || 'null') || semilla();
   bd.bloqueos ||= bloqueosDeEjemplo();
   if (!bd.productos) Object.assign(bd, gestionDeEjemplo(bd));
+  if (!bd.hospitalizaciones) Object.assign(bd, hospitalDeEjemplo(bd));
   const grabar = () => localStorage.setItem(CLAVE, JSON.stringify(bd));
   grabar();
   const copia = x => JSON.parse(JSON.stringify(x));
@@ -213,7 +246,7 @@ export function demo() {
   const contiene = (a, q) => String(a || '').toLowerCase().includes(q);
   return {
     demo: true,
-    reiniciar() { bd = semilla(); Object.assign(bd, gestionDeEjemplo(bd)); grabar(); },
+    reiniciar() { bd = semilla(); Object.assign(bd, gestionDeEjemplo(bd), hospitalDeEjemplo(bd)); grabar(); },
     async clinica() { return copia(bd.clinicas[0]); },
     guardarClinica: async c => guardar('clinicas', c),
     async citas(desde, hasta) {

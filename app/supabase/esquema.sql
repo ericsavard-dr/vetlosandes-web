@@ -699,3 +699,94 @@ begin
     execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
   end loop;
 end $$;
+
+-- ================= Hospital: hospitalización y UCI, cirugías, exámenes =================
+create table if not exists public.hospitalizaciones (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  paciente_id uuid not null references public.pacientes(id) on delete cascade,
+  area text not null default 'Hospitalización',    -- Hospitalización o UCI
+  cama text,
+  ingreso timestamptz not null default now(),
+  alta timestamptz,
+  estado text not null default 'internado' check (estado in ('internado','alta','fallecido')),
+  motivo text,
+  diagnostico text,
+  veterinario_id uuid references public.perfiles(id),
+  indicaciones jsonb not null default '[]',        -- [{id, tratamiento, dosis, via, cada_horas, desde, suspendida}]
+  registros jsonb not null default '[]',           -- [{id, fecha, tipo, temp, fc, fr, dolor, mucosas, tllc, glucosa, pas, spo2, nota, por, indicacion_id}]
+  indicaciones_alta text,
+  dias_cobrados int not null default 0,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists hosp_clinica on public.hospitalizaciones(clinica_id, estado);
+create index if not exists hosp_paciente on public.hospitalizaciones(paciente_id);
+
+create table if not exists public.cirugias (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  paciente_id uuid not null references public.pacientes(id) on delete cascade,
+  fecha timestamptz not null,
+  procedimiento text not null,
+  estado text not null default 'programada' check (estado in ('programada','en_curso','realizada','cancelada')),
+  cirujano_id uuid references public.perfiles(id),
+  anestesista text,
+  asa text,
+  duracion_min int,
+  preop jsonb not null default '{}',
+  protocolo text,
+  monitoreo jsonb not null default '[]',
+  descripcion text,
+  complicaciones text,
+  postop text,
+  consentimiento jsonb,                            -- {texto, riesgos, nombre, rut, firma_img, fecha, testigo}
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists cirugias_clinica on public.cirugias(clinica_id, fecha);
+create index if not exists cirugias_paciente on public.cirugias(paciente_id);
+
+create table if not exists public.examenes (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null default public.mi_clinica() references public.clinicas(id) on delete cascade,
+  paciente_id uuid not null references public.pacientes(id) on delete cascade,
+  tipo text not null default 'Laboratorio',         -- Laboratorio o Imagenología
+  examen text not null,
+  fecha date not null default current_date,
+  estado text not null default 'solicitado' check (estado in ('solicitado','en_proceso','listo')),
+  laboratorio text,
+  resultados jsonb not null default '[]',          -- [{parametro, valor, unidad, min, max}]
+  informe text,
+  adjuntos jsonb not null default '[]',            -- [{nombre, tipo, data}]
+  visible_tutor boolean not null default false,
+  listo_en timestamptz,
+  solicitado_por uuid references public.perfiles(id),
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index if not exists examenes_clinica on public.examenes(clinica_id, estado);
+create index if not exists examenes_paciente on public.examenes(paciente_id);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['hospitalizaciones','cirugias','examenes'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('create index if not exists %I on public.%I(actualizado)', t || '_actualizado', t);
+    execute format('drop policy if exists "equipo lee" on public.%I', t);
+    execute format('drop policy if exists "equipo agrega" on public.%I', t);
+    execute format('drop policy if exists "equipo corrige" on public.%I', t);
+    execute format('drop policy if exists "admin borra" on public.%I', t);
+    execute format('create policy "equipo lee" on public.%I for select using (clinica_id = public.mi_clinica())', t);
+    execute format('create policy "equipo agrega" on public.%I for insert with check (clinica_id = public.mi_clinica())', t);
+    execute format('create policy "equipo corrige" on public.%I for update using (clinica_id = public.mi_clinica()) with check (clinica_id = public.mi_clinica())', t);
+    execute format('create policy "admin borra" on public.%I for delete using (clinica_id = public.mi_clinica() and public.es_admin())', t);
+    execute format('drop trigger if exists marcar_actualizado on public.%I', t);
+    execute format('create trigger marcar_actualizado before insert or update on public.%I for each row execute function public.marcar_actualizado()', t);
+    execute format('drop trigger if exists anotar_borrado on public.%I', t);
+    execute format('create trigger anotar_borrado after delete on public.%I for each row execute function public.anotar_borrado()', t);
+  end loop;
+end $$;
