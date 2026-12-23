@@ -288,12 +288,56 @@ function dialogoInstalar() {
     <div class="acciones"><button class="btn" data-cerrar>Entendido</button></div>`);
 }
 
+// ===== Cuentas recordadas en este equipo =====
+// Programa de Windows/Mac: correo y contraseña cifrada por el sistema (ver escritorio/preload.js).
+// Navegador y app de Android: solo el correo aquí; la contraseña la guarda el gestor de contraseñas del navegador o de Google.
+const puenteCuentas = window.savetiaCuentas || null;
+const CLAVE_CUENTAS = 'savetia-cuentas';
+const correosLocales = () => { try { return JSON.parse(localStorage.getItem(CLAVE_CUENTAS) || '[]'); } catch { return []; } };
+async function cuentasRecordadas() {
+  const locales = correosLocales();
+  const prog = puenteCuentas ? await puenteCuentas.listar().catch(() => []) : [];
+  return [...new Set([...prog, ...locales].map(c => c.toLowerCase()))].sort();
+}
+async function recordarCuenta(correo, clave) {
+  correo = correo.trim().toLowerCase();
+  localStorage.setItem(CLAVE_CUENTAS, JSON.stringify([...new Set([correo, ...correosLocales()])].slice(0, 8)));
+  if (puenteCuentas) { if (await puenteCuentas.disponible().catch(() => false)) await puenteCuentas.guardar(correo, clave).catch(() => {}); return; }
+  // Chrome y Edge (computador y Android): ofrece "¿Guardar contraseña?" del navegador.
+  if (window.PasswordCredential && navigator.credentials?.store) {
+    try { await navigator.credentials.store(new PasswordCredential({ id: correo, password: clave, name: correo })); } catch { /* el navegador decide */ }
+  }
+}
+async function olvidarCuenta(correo) {
+  localStorage.setItem(CLAVE_CUENTAS, JSON.stringify(correosLocales().filter(c => c !== correo)));
+  if (puenteCuentas) await puenteCuentas.olvidar(correo).catch(() => {});
+}
+async function pintarCuentasRecordadas(f) {
+  const caja = document.getElementById('cuentas-rec');
+  const lista = await cuentasRecordadas().catch(() => []);
+  if (!caja || !lista.length) { if (caja) caja.hidden = true; return; }
+  caja.hidden = false;
+  caja.innerHTML = `<p class="sutil">Entrar como</p>${lista.map(c => `<div class="cuenta-rec"><button type="button" class="crece" data-cuenta="${esc(c)}"><span class="avatar-cuenta">${esc(c[0].toUpperCase())}</span>${esc(c)}</button><button type="button" class="olvidar" data-olvidar="${esc(c)}" title="Olvidar esta cuenta en este equipo" aria-label="Olvidar ${esc(c)}">✕</button></div>`).join('')}`;
+  caja.querySelectorAll('[data-cuenta]').forEach(b => b.onclick = async () => {
+    const correo = b.dataset.cuenta;
+    f.correo.value = correo; f.clave.value = '';
+    const clave = puenteCuentas ? await puenteCuentas.clave(correo).catch(() => null) : null;
+    if (clave) { f.clave.value = clave; f.requestSubmit(); } else f.clave.focus();
+  });
+  caja.querySelectorAll('[data-olvidar]').forEach(b => b.onclick = async () => {
+    if (!confirm(`¿Olvidar ${b.dataset.olvidar} en este equipo? Tendrás que escribir el correo y la contraseña la próxima vez.`)) return;
+    await olvidarCuenta(b.dataset.olvidar); pintarCuentasRecordadas(f);
+  });
+}
+
 function pantallaLogin(mensaje = '') {
   $app.innerHTML = `<div class="login"><div class="tarjeta"><img class="logo-marca" src="iconos/savetia-logo.svg" alt="${esc(PRODUCTO)}">
+    <div id="cuentas-rec" class="cuentas-rec" hidden></div>
     <form id="f-login">
       <label id="l-nombre" hidden>Tu nombre<input name="nombre" autocomplete="name"></label>
       <label>Correo<input name="correo" type="email" autocomplete="username" required></label>
       <label>Contraseña<input name="clave" type="password" autocomplete="current-password" minlength="8" required></label>
+      <label class="check" id="l-recordar"><input type="checkbox" name="recordar" checked> Recordar mi cuenta en este equipo</label>
       <button class="btn" id="b-entrar">Entrar</button>
       <p class="sutil" id="msg">${esc(mensaje)}</p>
       <a href="#" id="olvide" class="sutil">Olvidé mi contraseña</a>
@@ -306,6 +350,7 @@ function pantallaLogin(mensaje = '') {
   document.getElementById('registro').onclick = e => {
     e.preventDefault(); creando = !creando;
     document.getElementById('l-nombre').hidden = !creando;
+    document.getElementById('l-recordar').hidden = creando;
     document.getElementById('b-entrar').textContent = creando ? 'Crear cuenta' : 'Entrar';
     e.target.textContent = creando ? 'Ya tengo cuenta' : '¿Primera vez? Crear una cuenta';
   };
@@ -323,8 +368,10 @@ function pantallaLogin(mensaje = '') {
     msg.textContent = 'Entrando…';
     const { data, error } = await sb.auth.signInWithPassword({ email: correo, password: clave });
     if (error) { msg.textContent = 'Correo o contraseña incorrectos.'; return; }
+    if (f.recordar.checked) await recordarCuenta(correo, clave);
     entrar(data.user);
   };
+  pintarCuentasRecordadas(f);
   document.getElementById('olvide').onclick = async e => {
     e.preventDefault();
     const correo = f.correo.value.trim();
