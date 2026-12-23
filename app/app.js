@@ -172,6 +172,7 @@ async function entrar(usuario) {
   // Vendedor de la app: entra a su panel de clientes (y puede pasar a su clínica si también tiene una).
   if (navigator.onLine && !sessionStorage.getItem('ver-clinica')) {
     const { data: vendedor } = await sb.rpc('soy_vendedor').then(r => r, () => ({}));
+    if (vendedor) pedirManual();
     if (vendedor) return abrirPanelVendedor($app, {
       cargar: async () => { const { data, error } = await sb.rpc('metricas_plataforma'); if (error) throw error; return data; },
       cambiarPlan: async (id, plan, hasta) => { const { error } = await sb.rpc('cambiar_plan', { p_clinica: id, p_plan: plan, p_hasta: hasta }); if (error) throw error; },
@@ -184,6 +185,7 @@ async function entrar(usuario) {
     const { data: unida } = await sb.rpc('aceptar_invitacion');
     if (!unida) {
       const { data: tutor } = await sb.rpc('soy_tutor');
+      if (tutor) pedirManual();
       if (tutor) return abrirPortalTutor(async () => (await sb.rpc('mi_historial')).data || [], () => sb.auth.signOut().then(() => location.reload()),
         async (mensajes, paciente_id) => { const { data, error } = await sb.functions.invoke('bianca', { body: { mensajes, paciente_id } }); if (error || !data?.texto) throw error || new Error('sin respuesta'); return data.texto; },
         async p => { const { error } = await sb.rpc('actualizar_mis_datos', { p }); if (error) throw error; },
@@ -201,6 +203,8 @@ async function entrar(usuario) {
     document.getElementById('salir').onclick = () => sb.auth.signOut();
     return;
   }
+  pedirManual();
+
   clinica = await db.clinica();
   db.alCambiar(e => {
     if (e.cambio) { if (!document.querySelector('dialog[open]') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) refrescarDatos(); }
@@ -288,6 +292,12 @@ function dialogoInstalar() {
       <li>Protege el equipo con clave o huella: la app guarda una copia para trabajar sin señal.</li>
     </ul>
     <div class="acciones"><button class="btn" data-cerrar>Entendido</button></div>`);
+}
+
+// Manual de bienvenida: el servidor envía por correo, una sola vez por tipo de cuenta, el manual que le corresponde.
+function pedirManual() {
+  if (!navigator.onLine || !sb) return;
+  sb.functions.invoke('correo', { body: { accion: 'bienvenida' } }).catch(() => {});
 }
 
 // ===== Cuentas recordadas en este equipo =====

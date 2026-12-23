@@ -1109,3 +1109,9 @@ begin
     execute format('create trigger anotar_auditoria after insert or update or delete on public.%I for each row execute function public.anotar_auditoria()', t);
   end loop;
 end $$;
+
+-- ================= Manual de bienvenida =================
+-- Al entrar por primera vez con su tipo de cuenta, cada persona recibe por correo el manual de SaVetia que le corresponde.
+-- Guarda qué manual se envió para no repetirlo; si cambia el tipo de cuenta, se envía el nuevo.
+alter table public.perfiles add column if not exists manual_enviado text;
+alter table public.perfiles add column if not exists manual_enviado_en timestamptz;
