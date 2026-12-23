@@ -1,10 +1,9 @@
 // Panel del vendedor de la app: clínicas clientes y cómo usan el servicio.
 // Solo recibe cuentas y fechas (función metricas_plataforma); nunca fichas ni datos de tutores.
+import { ORDEN as PLANES, PRECIO } from './planes.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const num = n => Number(n || 0).toLocaleString('es-CL');
 const fecha = iso => iso ? new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-const PLANES = ['Prueba', 'Básico', 'Profesional', 'Clínica plus'];
-const PRECIO = { 'Prueba': 0, 'Básico': 14990, 'Profesional': 24990, 'Clínica plus': 39990 }; // CLP netos al mes, precios de lanzamiento
 const dias = iso => iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : Infinity;
 const MESES = () => Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5 + i); return d.toLocaleDateString('es-CL', { month: 'short' }).replace('.', ''); });
 

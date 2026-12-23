@@ -5,3 +5,7 @@ export const SUPABASE_ANON_KEY = 'sb_publishable_LpAKt3Q9kTBawWWNzMpZBQ_O-I4IWRl
 
 // Nombre del producto (se mostrará en la app y en los correos).
 export const PRODUCTO = 'SaVetia';
+
+// Ventas: a dónde llegan las clínicas que quieren un plan pagado (WhatsApp con código de país, sin +; o un correo).
+export const VENTAS_WHATSAPP = '';
+export const VENTAS_CORREO = '';

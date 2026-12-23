@@ -387,3 +387,22 @@ form.filtros label{display:flex;flex-direction:column;font-size:13px}
 .mic.escuchando,.mic-bianca.escuchando{background:var(--mal);color:#fff;border-color:var(--mal);animation:mic-pulso 1.2s ease-in-out infinite}
 .mic-bianca{display:grid;place-items:center;padding:0 12px}
 @keyframes mic-pulso{0%,100%{box-shadow:0 0 0 0 rgba(192,67,90,.45)}50%{box-shadow:0 0 0 7px rgba(192,67,90,0)}}
+
+/* Planes: prueba gratis limitada */
+.menu a.bloqueado{opacity:.55}
+.menu a .candado{font-style:normal;font-size:11px;margin-left:auto}
+.plan-menu{text-align:left;display:flex;flex-direction:column;gap:2px;margin:10px 6px 0;padding:10px 12px;border-radius:var(--radio);background:linear-gradient(135deg,var(--celeste),var(--agua-2));border:1px solid var(--lila-2);text-decoration:none;color:var(--azul)}
+.plan-menu b{font-size:14px}.plan-menu span{font-size:12px;color:var(--agua-tinta)}
+.plan-menu.activo{outline:2px solid var(--calipso)}
+.plan-aviso{background:var(--celeste);border-color:var(--lila-2)}
+.planes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.plan-tarjeta{background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radio);padding:16px;display:flex;flex-direction:column;gap:8px}
+.plan-tarjeta.destacado{border:2px solid var(--calipso);box-shadow:0 6px 18px rgba(27,147,179,.15)}
+.plan-tarjeta.actual{background:var(--fondo)}
+.plan-tarjeta h3{margin:0;font-size:18px;color:var(--azul)}
+.plan-tarjeta .chip{align-self:flex-start}
+.plan-precio{margin:0;font-size:22px;font-weight:700;color:var(--tinta)}.plan-precio span{font-size:12px;font-weight:500;color:var(--gris)}
+.plan-tarjeta ul{margin:0;padding-left:18px;flex:1;font-size:14px;line-height:1.5}
+.plan-tarjeta .btn{text-align:center;text-decoration:none}
+.plan-linea{margin-bottom:12px;text-decoration:none}
+.plan-dialogo .planes{grid-template-columns:1fr}
