@@ -1115,3 +1115,27 @@ end $$;
 -- Guarda qué manual se envió para no repetirlo; si cambia el tipo de cuenta, se envía el nuevo.
 alter table public.perfiles add column if not exists manual_enviado text;
 alter table public.perfiles add column if not exists manual_enviado_en timestamptz;
+
+-- ================= Pagos de suscripciones (Mercado Pago) =================
+-- Cada intento de pago de un plan. Los crea y actualiza solo la función "pagos" (clave de servicio):
+-- la app no puede escribir aquí ni activar un plan por su cuenta.
+create table if not exists public.pagos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null references public.clinicas(id) on delete cascade,
+  usuario uuid references auth.users(id) on delete set null,
+  plan text not null check (plan in ('Básico','Profesional','Clínica plus')),
+  meses int not null check (meses in (1,3,6,12)),
+  neto int not null,                 -- CLP sin IVA
+  total int not null,                -- CLP con IVA, lo que se cobra
+  estado text not null default 'pendiente' check (estado in ('pendiente','aprobado','rechazado','anulado')),
+  prueba boolean not null default false,
+  mp_preferencia text,
+  mp_pago text unique,
+  plan_hasta date,                   -- vigencia que dejó este pago al aprobarse
+  creado timestamptz not null default now(),
+  pagado_en timestamptz
+);
+create index if not exists pagos_clinica on public.pagos (clinica_id, creado desc);
+alter table public.pagos enable row level security;
+drop policy if exists "admin ve sus pagos" on public.pagos;
+create policy "admin ve sus pagos" on public.pagos for select using (clinica_id = public.mi_clinica() and public.es_admin());

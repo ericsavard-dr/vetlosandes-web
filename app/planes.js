@@ -66,7 +66,7 @@ export function enlacePedir(plan, clinica, meses = 1) {
 }
 
 // Tarjetas de los planes pagados, con el que se necesita destacado y un selector de período.
-export function tarjetasPlanes(actual, necesario, clinica, meses = 12) {
+export function tarjetasPlanes(actual, necesario, clinica, meses = 12, pagar = false) {
   const tarjeta = p => {
     const href = enlacePedir(p, clinica, meses);
     const es = p === actual, a = ahorro(p, meses);
@@ -76,17 +76,19 @@ export function tarjetasPlanes(actual, necesario, clinica, meses = 12) {
       <p class="plan-precio">$${num(precioMes(p, meses))} <span>+ IVA al mes</span></p>
       <p class="plan-total">${meses > 1 ? `${a ? `<s>$${num(precioMes(p, 1))}</s> <b class="ahorro">Ahorras ${a}%</b><br>` : ''}Pagas $${num(totalPeriodo(p, meses))} + IVA cada ${meses} meses` : 'Pago mes a mes, sin permanencia'}</p>
       <ul>${RESUMEN[p].map(x => `<li>${escapar(x)}</li>`).join('')}</ul>
-      ${es ? '' : href ? `<a class="btn${p === necesario ? '' : ' sec'}" href="${href}" target="_blank" rel="noopener">Quiero el plan ${p}</a>` : '<p class="sutil">Pídelo a quien te dio acceso a SaVetia.</p>'}
+      ${pagar ? `<button type="button" class="btn${p === necesario || es ? '' : ' sec'}" data-pagar="${p}" data-meses="${meses}">${es ? 'Renovar' : 'Pagar'} $${num(Math.round(totalPeriodo(p, meses) * 1.19))} <span class="sutil-claro">IVA incl.</span></button>
+        <p class="plan-mp">Pago seguro con Mercado Pago · se activa al tiro</p>` : es ? '' : href ? `<a class="btn${p === necesario ? '' : ' sec'}" href="${href}" target="_blank" rel="noopener">Quiero el plan ${p}</a>` : '<p class="sutil">Pídelo a quien te dio acceso a SaVetia.</p>'}
     </div>`;
   };
   return `<div class="periodos" role="group" aria-label="Período de pago">${PERIODOS.map(x => `<button type="button" class="${x.meses === meses ? 'activo' : ''}" data-meses="${x.meses}">${x.nombre}${x.meses > 1 ? `<small>-${ahorro('Profesional', x.meses)}%</small>` : ''}</button>`).join('')}</div>
-    <div class="planes" data-actual="${escapar(actual)}" data-necesario="${escapar(necesario || '')}">${ORDEN.slice(1).map(tarjeta).join('')}</div>`;
+    <div class="planes" data-con-pago="${pagar ? 1 : ''}">${ORDEN.slice(1).map(tarjeta).join('')}</div>`;
 }
 // Activa el selector de período dentro de un contenedor ya pintado.
 export function activarPeriodos(raiz, actual, necesario, clinica) {
   raiz.querySelectorAll('.periodos [data-meses]').forEach(b => b.onclick = () => {
     const caja = b.closest('.periodos').parentElement;
-    const nuevo = document.createElement('div'); nuevo.innerHTML = tarjetasPlanes(actual, necesario, clinica, Number(b.dataset.meses));
+    const pagar = b.closest('.periodos').nextElementSibling?.dataset.conPago === '1';
+    const nuevo = document.createElement('div'); nuevo.innerHTML = tarjetasPlanes(actual, necesario, clinica, Number(b.dataset.meses), pagar);
     b.closest('.periodos').nextElementSibling.replaceWith(nuevo.children[1]);
     b.closest('.periodos').replaceWith(nuevo.children[0]);
     activarPeriodos(caja, actual, necesario, clinica);
@@ -94,12 +96,12 @@ export function activarPeriodos(raiz, actual, necesario, clinica) {
 }
 
 // Pantalla de un módulo que no está en el plan.
-export function pantallaBloqueada(modulo, actual, clinica, nombre = NOMBRE_MODULO[modulo]) {
+export function pantallaBloqueada(modulo, actual, clinica, nombre = NOMBRE_MODULO[modulo], pagar = false) {
   const necesario = MODULO[modulo];
   return `<div class="cabecera"><h1>${nombre || 'Módulo'}</h1></div>
     <div class="tarjeta plan-aviso"><p><b>🔒 ${nombre || 'Esto'} ${/s$| y /.test(nombre || '') ? 'vienen' : 'viene'} en el plan ${necesario}.</b></p>
     <p class="sutil">${vencido(clinica) ? `Tu plan ${escapar(clinica.plan)} venció; mientras tanto la clínica funciona como prueba gratis. ` : actual === 'Prueba' ? 'Estás usando la prueba gratis de SaVetia. ' : `Tu plan actual es ${actual}. `}Tus datos quedan guardados: al cambiar de plan se activa al tiro, sin reinstalar nada.</p></div>
-    ${tarjetasPlanes(actual, necesario, clinica)}`;
+    ${tarjetasPlanes(actual, necesario, clinica, 12, pagar)}`;
 }
 
 // Diálogo cuando se llega a un límite (pacientes o usuarios).

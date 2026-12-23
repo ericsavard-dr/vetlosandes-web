@@ -163,7 +163,7 @@ function correoBienvenida(m: typeof MANUALES[string], nombre: string, clinica: s
 async function bienvenida(req: Request) {
   const token = req.headers.get('Authorization') || '';
   const usuario = createClient(URL_SB, ANON, { global: { headers: { Authorization: token } }, auth: { persistSession: false } });
-  const { data: { user } } = await usuario.auth.getUser();
+  const { data: { user } } = await usuario.auth.getUser((req.headers.get('Authorization') || '').replace(/^Bearer /i, ''));
   if (!user?.email || !user.email_confirmed_at) return json({ ok: false, error: 'Sin sesión' }, 401);
   const { data: perfil } = await admin.from('perfiles').select('*').eq('id', user.id).single();
   if (!perfil) return json({ ok: false, error: 'Sin perfil' }, 404);
@@ -179,7 +179,7 @@ async function bienvenida(req: Request) {
     if (t?.length) { tipo = 'tutor'; const { data: c } = await admin.from('clinicas').select('nombre').eq('id', t[0].clinica_id).single(); clinica = c?.nombre || ''; }
   }
   const m = MANUALES[tipo];
-  if (!m) return json({ ok: true, enviado: false, motivo: 'sin tipo de cuenta' });
+  if (!m) { console.log('bienvenida: sin tipo de cuenta', user.email); return json({ ok: true, enviado: false, motivo: 'sin tipo de cuenta' }); }
   if (perfil.manual_enviado === tipo) return json({ ok: true, enviado: false, motivo: 'ya enviado' });
   // Marca antes de enviar para no mandar dos veces si la app llama en paralelo.
   const { data: marcado } = await admin.from('perfiles').update({ manual_enviado: tipo, manual_enviado_en: new Date().toISOString() })
@@ -197,6 +197,7 @@ async function bienvenida(req: Request) {
     await admin.from('perfiles').update({ manual_enviado: perfil.manual_enviado, manual_enviado_en: perfil.manual_enviado_en }).eq('id', user.id);
     throw e;
   }
+  console.log('bienvenida: manual enviado', tipo, user.email);
   return json({ ok: true, enviado: true, tipo });
 }
 

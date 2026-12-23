@@ -465,7 +465,7 @@ async function mostrar() {
   const r = ruta();
   const el = marco(r.nombre === 'paciente' ? 'pacientes' : r.nombre);
   el.innerHTML = '<p class="cargando">Cargando…</p>';
-  if (!incluye(plan(), r.nombre)) { el.innerHTML = pantallaBloqueada(r.nombre, plan(), clinica); activarPeriodos(el, plan(), MODULO[r.nombre], clinica); return; }
+  if (!incluye(plan(), r.nombre)) { await revisarPagos(); el.innerHTML = pantallaBloqueada(r.nombre, plan(), clinica, undefined, puedePagar); activarPeriodos(el, plan(), MODULO[r.nombre], clinica); return; }
   try { await RUTAS[r.nombre](el, r); }
   catch (e) { console.error(e); el.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; }
 }
@@ -482,15 +482,50 @@ function vistaInstrucciones(el, r) {
 }
 
 // ================= Planes =================
-function vistaPlanes(el) {
+// Pago en línea con Mercado Pago (función "pagos"). El botón aparece solo si el servidor lo permite para esta cuenta.
+let puedePagar = false, pagosRevisado = false;
+async function revisarPagos() {
+  if (pagosRevisado || db?.demo || !sb || !navigator.onLine || yo?.rol !== 'admin') return puedePagar;
+  pagosRevisado = true;
+  try { const { data } = await sb.functions.invoke('pagos', { body: { accion: 'estado' } }); puedePagar = !!data?.puede; } catch { puedePagar = false; }
+  return puedePagar;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-pagar]'); if (!b || b.disabled) return;
+  b.disabled = true; const txt = b.innerHTML; b.textContent = 'Abriendo Mercado Pago…';
+  try {
+    const { data, error } = await sb.functions.invoke('pagos', { body: { accion: 'crear', plan: b.dataset.pagar, meses: Number(b.dataset.meses) } });
+    if (error || !data?.url) throw new Error(data?.error || (await error?.context?.json?.().catch(() => null))?.error || 'No se pudo iniciar el pago.');
+    location.href = data.url;
+  } catch (err) { avisar(err.message, true); b.disabled = false; b.innerHTML = txt; }
+});
+
+async function vistaPlanes(el, r) {
+  const resultado = r?.params?.get('pago');
+  if (resultado === 'ok') { // vuelve de Mercado Pago: el aviso de pago activa el plan en segundos
+    for (let i = 0; i < 6 && !db.demo; i++) { clinica = await db.clinica(); if (plan() !== 'Prueba') break; await new Promise(res => setTimeout(res, 2500)); }
+    try { if (!db.demo) clinica = (await sb.from('clinicas').select('*').eq('id', clinica.id).single()).data || clinica; } catch { /* sin conexión */ }
+  }
+  await revisarPagos();
   const p = plan();
-  el.innerHTML = `<div class="cabecera"><h1>Planes de SaVetia</h1></div>
-    <div class="tarjeta plan-aviso"><p><b>${p === 'Prueba' ? (vencido(clinica) ? `Tu plan ${esc(clinica.plan)} venció: la clínica volvió a la prueba gratis.` : 'Estás usando la prueba gratis.') : `Tu plan es ${esc(p)}.`}</b></p>
+  const aviso = resultado === 'ok' ? '<div class="tarjeta plan-ok"><b>¡Pago recibido, gracias!</b> Tu plan queda activo en unos segundos. Si no ves el cambio, cierra y vuelve a abrir la app.</div>'
+    : resultado === 'pendiente' ? '<div class="tarjeta plan-aviso"><b>Tu pago está en proceso.</b> Cuando Mercado Pago lo confirme, el plan se activa solo.</div>'
+    : resultado === 'error' ? '<div class="tarjeta plan-error"><b>El pago no se completó.</b> No se hizo ningún cobro. Puedes intentarlo de nuevo.</div>' : '';
+  el.innerHTML = `<div class="cabecera"><h1>Planes de SaVetia</h1></div>${aviso}
+    <div class="tarjeta plan-aviso"><p><b>${p === 'Prueba' ? (vencido(clinica) ? `Tu plan ${esc(clinica.plan)} venció: la clínica volvió a la prueba gratis.` : 'Estás usando la prueba gratis.') : `Tu plan es ${esc(p)}${clinica.plan_hasta && !db.demo ? ', vigente hasta el ' + new Date(clinica.plan_hasta + 'T12:00').toLocaleDateString('es-CL') : ''}.`}</b></p>
       <p class="sutil">${p === 'Prueba' ? 'Incluye ' + RESUMEN.Prueba.join(', ').toLowerCase() + '. ' : ''}Al cambiar de plan se activa al tiro y tus datos se mantienen.</p></div>
-    ${tarjetasPlanes(p, p === 'Prueba' ? 'Profesional' : null, clinica)}
+    ${tarjetasPlanes(p, p === 'Prueba' ? 'Profesional' : null, clinica, 12, puedePagar)}
+    <div id="mis-pagos"></div>
     ${db.demo ? `<h2>Modo prueba</h2><label style="max-width:320px">Ver la app como si la clínica tuviera el plan<select id="plan-demo">${['Prueba', 'Básico', 'Profesional', 'Clínica plus'].map(x => `<option${x === p ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}`;
   activarPeriodos(el, p, p === 'Prueba' ? 'Profesional' : null, clinica);
   el.querySelector('#plan-demo')?.addEventListener('change', e => { localStorage.setItem('savetia-plan-demo', e.target.value); mostrar(); });
+  if (!db.demo && yo.rol === 'admin' && navigator.onLine) {
+    const { data: pagos } = await sb.from('pagos').select('creado, plan, meses, total, estado, plan_hasta, prueba').order('creado', { ascending: false }).limit(12).then(x => x, () => ({}));
+    const hechos = (pagos || []).filter(x => x.estado !== 'pendiente');
+    if (hechos.length) el.querySelector('#mis-pagos').innerHTML = `<h2>Pagos de la clínica</h2><div class="lista">${hechos.map(x => `<div class="item"><span class="crece"><b>Plan ${esc(x.plan)} · ${x.meses} ${x.meses === 1 ? 'mes' : 'meses'}</b>
+      <span class="sutil">${new Date(x.creado).toLocaleDateString('es-CL')} · ${pesos(x.total)} IVA incl.${x.plan_hasta ? ' · vigente hasta ' + new Date(x.plan_hasta + 'T12:00').toLocaleDateString('es-CL') : ''}${x.prueba ? ' · prueba' : ''}</span></span>
+      <span class="chip ${x.estado === 'aprobado' ? 'confirmada' : 'cancelada'}">${x.estado === 'aprobado' ? 'Pagado' : x.estado === 'rechazado' ? 'Rechazado' : 'Anulado'}</span></div>`).join('')}</div>`;
+  }
 }
 
 // ================= Agenda =================
@@ -816,7 +851,7 @@ const tutorDe = v => ({ nombre: v.t_nombre, rut: v.t_rut, telefono: v.t_telefono
 
 // Función de un plan mayor: explica en qué plan viene.
 function dialogoPlan(modulo, nombre) {
-  dialogo(`<div class="plan-dialogo">${pantallaBloqueada(modulo, plan(), clinica, nombre).replace(/<div class="cabecera">.*?<\/div>/, '')}</div><div class="acciones"><button type="button" class="btn sec" data-cerrar>Cerrar</button></div>`, d => activarPeriodos(d, plan(), MODULO[modulo], clinica));
+  dialogo(`<div class="plan-dialogo">${pantallaBloqueada(modulo, plan(), clinica, nombre, puedePagar).replace(/<div class="cabecera">.*?<\/div>/, '')}</div><div class="acciones"><button type="button" class="btn sec" data-cerrar>Cerrar</button></div>`, d => activarPeriodos(d, plan(), MODULO[modulo], clinica));
 }
 // Límite de la prueba gratis: muestra los planes en vez del formulario.
 function dialogoLimite(que) {
@@ -980,7 +1015,7 @@ async function vistaPaciente(el, r) {
       });
       pest.querySelectorAll('[data-v]').forEach(b => b.onclick = () => dialogoVacuna(vacunas.find(v => v.id === b.dataset.v)));
     } else if (!incluye(plan(), k)) {
-      pest.innerHTML = pantallaBloqueada(k, plan(), clinica, k === 'hospital' ? 'Hospital y cirugías' : 'Presupuestos y peluquería').replace(/<div class="cabecera">.*?<\/div>/, '');
+      pest.innerHTML = pantallaBloqueada(k, plan(), clinica, k === 'hospital' ? 'Hospital y cirugías' : 'Presupuestos y peluquería', puedePagar).replace(/<div class="cabecera">.*?<\/div>/, '');
       activarPeriodos(pest, plan(), MODULO[k], clinica);
     } else if (k === 'clientes') {
       pest.innerHTML = '<p class="cargando">Cargando…</p>';
