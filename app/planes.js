@@ -3,7 +3,22 @@
 import { VENTAS_WHATSAPP, VENTAS_CORREO } from './config.js';
 
 export const ORDEN = ['Prueba', 'Básico', 'Profesional', 'Clínica plus'];
-export const PRECIO = { 'Prueba': 0, 'Básico': 14990, 'Profesional': 24990, 'Clínica plus': 39990 }; // CLP netos al mes, precios de lanzamiento
+export const PRECIO = { 'Prueba': 0, 'Básico': 14990, 'Profesional': 24990, 'Clínica plus': 39990 }; // CLP netos al mes, pago mensual
+// Suscripción por período: mientras más largo, menor el precio por mes. Valores netos (+ IVA), precio por mes.
+export const PERIODOS = [
+  { meses: 1, nombre: 'Mensual', corto: '1 mes' },
+  { meses: 3, nombre: '3 meses', corto: '3 meses' },
+  { meses: 6, nombre: '6 meses', corto: '6 meses' },
+  { meses: 12, nombre: 'Anual', corto: '12 meses' }
+];
+export const PRECIO_MES = {
+  'Básico': { 1: 14990, 3: 13490, 6: 12490, 12: 10990 },
+  'Profesional': { 1: 24990, 3: 22490, 6: 20990, 12: 18990 },
+  'Clínica plus': { 1: 39990, 3: 35990, 6: 33490, 12: 29990 }
+};
+export const precioMes = (plan, meses = 1) => PRECIO_MES[plan]?.[meses] ?? PRECIO[plan] ?? 0;
+export const totalPeriodo = (plan, meses) => precioMes(plan, meses) * meses;
+export const ahorro = (plan, meses) => Math.round((1 - precioMes(plan, meses) / precioMes(plan, 1)) * 100);
 
 // Módulo del menú → plan mínimo que lo incluye.
 export const MODULO = {
@@ -42,25 +57,40 @@ const num = n => Number(n).toLocaleString('es-CL');
 const escapar = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Enlace para pedir un plan: WhatsApp o correo de ventas (config.js).
-export function enlacePedir(plan, clinica) {
-  const texto = `Hola, soy de ${clinica?.nombre || 'una clínica'} y quiero contratar el plan ${plan} de SaVetia.`;
+export function enlacePedir(plan, clinica, meses = 1) {
+  const per = PERIODOS.find(x => x.meses === meses) || PERIODOS[0];
+  const texto = `Hola, soy de ${clinica?.nombre || 'una clínica'} y quiero contratar el plan ${plan} de SaVetia, pago ${({ 1: 'mensual', 3: 'trimestral', 6: 'semestral', 12: 'anual' })[per.meses]} ($${num(totalPeriodo(plan, meses))} + IVA).`;
   if (VENTAS_WHATSAPP) return 'https://wa.me/' + String(VENTAS_WHATSAPP).replace(/\D/g, '') + '?text=' + encodeURIComponent(texto);
-  if (VENTAS_CORREO) return 'mailto:' + VENTAS_CORREO + '?subject=' + encodeURIComponent('Plan ' + plan + ' de SaVetia') + '&body=' + encodeURIComponent(texto);
+  if (VENTAS_CORREO) return 'mailto:' + VENTAS_CORREO + '?subject=' + encodeURIComponent('Plan ' + plan + ' de SaVetia') + '&body=' + encodeURIComponent(texto + '\n\nMi nombre y teléfono: ');
   return '';
 }
 
-// Tarjetas de los planes pagados, con el que se necesita destacado.
-export function tarjetasPlanes(actual, necesario, clinica) {
-  return `<div class="planes">${ORDEN.slice(1).map(p => {
-    const href = enlacePedir(p, clinica);
-    const es = p === actual;
+// Tarjetas de los planes pagados, con el que se necesita destacado y un selector de período.
+export function tarjetasPlanes(actual, necesario, clinica, meses = 12) {
+  const tarjeta = p => {
+    const href = enlacePedir(p, clinica, meses);
+    const es = p === actual, a = ahorro(p, meses);
     return `<div class="plan-tarjeta${p === necesario ? ' destacado' : ''}${es ? ' actual' : ''}">
       ${p === necesario ? '<span class="chip confirmada">Recomendado</span>' : es ? '<span class="chip">Tu plan</span>' : ''}
-      <h3>${p}</h3><p class="plan-precio">$${num(PRECIO[p])} <span>+ IVA al mes</span></p>
+      <h3>${p}</h3>
+      <p class="plan-precio">$${num(precioMes(p, meses))} <span>+ IVA al mes</span></p>
+      <p class="plan-total">${meses > 1 ? `${a ? `<s>$${num(precioMes(p, 1))}</s> <b class="ahorro">Ahorras ${a}%</b><br>` : ''}Pagas $${num(totalPeriodo(p, meses))} + IVA cada ${meses} meses` : 'Pago mes a mes, sin permanencia'}</p>
       <ul>${RESUMEN[p].map(x => `<li>${escapar(x)}</li>`).join('')}</ul>
       ${es ? '' : href ? `<a class="btn${p === necesario ? '' : ' sec'}" href="${href}" target="_blank" rel="noopener">Quiero el plan ${p}</a>` : '<p class="sutil">Pídelo a quien te dio acceso a SaVetia.</p>'}
     </div>`;
-  }).join('')}</div>`;
+  };
+  return `<div class="periodos" role="group" aria-label="Período de pago">${PERIODOS.map(x => `<button type="button" class="${x.meses === meses ? 'activo' : ''}" data-meses="${x.meses}">${x.nombre}${x.meses > 1 ? `<small>-${ahorro('Profesional', x.meses)}%</small>` : ''}</button>`).join('')}</div>
+    <div class="planes" data-actual="${escapar(actual)}" data-necesario="${escapar(necesario || '')}">${ORDEN.slice(1).map(tarjeta).join('')}</div>`;
+}
+// Activa el selector de período dentro de un contenedor ya pintado.
+export function activarPeriodos(raiz, actual, necesario, clinica) {
+  raiz.querySelectorAll('.periodos [data-meses]').forEach(b => b.onclick = () => {
+    const caja = b.closest('.periodos').parentElement;
+    const nuevo = document.createElement('div'); nuevo.innerHTML = tarjetasPlanes(actual, necesario, clinica, Number(b.dataset.meses));
+    b.closest('.periodos').nextElementSibling.replaceWith(nuevo.children[1]);
+    b.closest('.periodos').replaceWith(nuevo.children[0]);
+    activarPeriodos(caja, actual, necesario, clinica);
+  });
 }
 
 // Pantalla de un módulo que no está en el plan.

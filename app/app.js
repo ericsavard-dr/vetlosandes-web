@@ -10,7 +10,7 @@ import { crearClientes, SERVICIOS_PORTAL, ESTADOS_PRES } from './clientes.js';
 import { crearAdmin } from './admin.js';
 import { montarBianca } from './bianca.js';
 import { agregarMicrofonos, detenerDictado } from './voz.js';
-import { planDe, incluye, limite, pantallaBloqueada, tarjetasPlanes, textoLimite, vencido, RESUMEN } from './planes.js';
+import { planDe, incluye, limite, pantallaBloqueada, tarjetasPlanes, activarPeriodos, textoLimite, vencido, RESUMEN, MODULO } from './planes.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
 
 // Muestra (solo lectura) el mapa del cuerpo y el odontograma guardados en una consulta.
@@ -406,7 +406,7 @@ async function mostrar() {
   const r = ruta();
   const el = marco(r.nombre === 'paciente' ? 'pacientes' : r.nombre);
   el.innerHTML = '<p class="cargando">Cargando…</p>';
-  if (!incluye(plan(), r.nombre)) { el.innerHTML = pantallaBloqueada(r.nombre, plan(), clinica); return; }
+  if (!incluye(plan(), r.nombre)) { el.innerHTML = pantallaBloqueada(r.nombre, plan(), clinica); activarPeriodos(el, plan(), MODULO[r.nombre], clinica); return; }
   try { await RUTAS[r.nombre](el, r); }
   catch (e) { console.error(e); el.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; }
 }
@@ -419,6 +419,7 @@ function vistaPlanes(el) {
       <p class="sutil">${p === 'Prueba' ? 'Incluye ' + RESUMEN.Prueba.join(', ').toLowerCase() + '. ' : ''}Al cambiar de plan se activa al tiro y tus datos se mantienen.</p></div>
     ${tarjetasPlanes(p, p === 'Prueba' ? 'Profesional' : null, clinica)}
     ${db.demo ? `<h2>Modo prueba</h2><label style="max-width:320px">Ver la app como si la clínica tuviera el plan<select id="plan-demo">${['Prueba', 'Básico', 'Profesional', 'Clínica plus'].map(x => `<option${x === p ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}`;
+  activarPeriodos(el, p, p === 'Prueba' ? 'Profesional' : null, clinica);
   el.querySelector('#plan-demo')?.addEventListener('change', e => { localStorage.setItem('savetia-plan-demo', e.target.value); mostrar(); });
 }
 
@@ -745,7 +746,7 @@ const tutorDe = v => ({ nombre: v.t_nombre, rut: v.t_rut, telefono: v.t_telefono
 
 // Función de un plan mayor: explica en qué plan viene.
 function dialogoPlan(modulo, nombre) {
-  dialogo(`<div class="plan-dialogo">${pantallaBloqueada(modulo, plan(), clinica, nombre).replace(/<div class="cabecera">.*?<\/div>/, '')}</div><div class="acciones"><button type="button" class="btn sec" data-cerrar>Cerrar</button></div>`);
+  dialogo(`<div class="plan-dialogo">${pantallaBloqueada(modulo, plan(), clinica, nombre).replace(/<div class="cabecera">.*?<\/div>/, '')}</div><div class="acciones"><button type="button" class="btn sec" data-cerrar>Cerrar</button></div>`, d => activarPeriodos(d, plan(), MODULO[modulo], clinica));
 }
 // Límite de la prueba gratis: muestra los planes en vez del formulario.
 function dialogoLimite(que) {
@@ -910,6 +911,7 @@ async function vistaPaciente(el, r) {
       pest.querySelectorAll('[data-v]').forEach(b => b.onclick = () => dialogoVacuna(vacunas.find(v => v.id === b.dataset.v)));
     } else if (!incluye(plan(), k)) {
       pest.innerHTML = pantallaBloqueada(k, plan(), clinica, k === 'hospital' ? 'Hospital y cirugías' : 'Presupuestos y peluquería').replace(/<div class="cabecera">.*?<\/div>/, '');
+      activarPeriodos(pest, plan(), MODULO[k], clinica);
     } else if (k === 'clientes') {
       pest.innerHTML = '<p class="cargando">Cargando…</p>';
       clientes.pestanaFicha(pest, p).catch(e => { pest.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; });

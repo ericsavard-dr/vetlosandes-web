@@ -406,3 +406,9 @@ form.filtros label{display:flex;flex-direction:column;font-size:13px}
 .plan-tarjeta .btn{text-align:center;text-decoration:none}
 .plan-linea{margin-bottom:12px;text-decoration:none}
 .plan-dialogo .planes{grid-template-columns:1fr}
+.periodos{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;margin-top:14px;background:var(--beige);border:1px solid var(--borde);border-radius:999px}
+.periodos button{border:0;background:none;padding:7px 14px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;color:var(--gris);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.periodos button small{font-size:11px;color:var(--ok);font-weight:700}
+.periodos button.activo{background:var(--blanco);color:var(--azul);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.plan-total{margin:-4px 0 0;font-size:13px;color:var(--gris);line-height:1.5}
+.plan-total s{color:var(--gris)}.plan-total .ahorro{color:var(--ok)}

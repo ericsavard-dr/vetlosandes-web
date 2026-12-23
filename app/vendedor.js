@@ -1,6 +1,6 @@
 // Panel del vendedor de la app: clínicas clientes y cómo usan el servicio.
 // Solo recibe cuentas y fechas (función metricas_plataforma); nunca fichas ni datos de tutores.
-import { ORDEN as PLANES, PRECIO } from './planes.js';
+import { ORDEN as PLANES, PERIODOS, precioMes, totalPeriodo } from './planes.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const num = n => Number(n || 0).toLocaleString('es-CL');
 const fecha = iso => iso ? new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
@@ -34,7 +34,7 @@ export async function abrirPanelVendedor($app, opciones) {
     const cl = m.clinicas;
     const suma = k => cl.reduce((s, c) => s + Number(c[k] || 0), 0);
     const pagando = cl.filter(c => c.plan && c.plan !== 'Prueba');
-    const ingreso = pagando.reduce((s, c) => s + (PRECIO[c.plan] || 0), 0);
+    const ingreso = pagando.reduce((s, c) => s + precioMes(c.plan, 1), 0);
     const activas = cl.filter(c => salud(c)[0] === 'activa').length;
     const porVencer = cl.filter(c => c.plan_hasta && (new Date(c.plan_hasta) - Date.now()) / 864e5 <= 15);
     const totalMes = MESES().map((_, i) => cl.reduce((s, c) => s + Number(c.consultas_mes?.[i] || 0), 0));
@@ -110,11 +110,17 @@ export async function abrirPanelVendedor($app, opciones) {
     const d = document.createElement('dialog');
     d.innerHTML = `<div class="contenido"><h2>Plan de ${esc(c.nombre)}</h2><form class="grid" id="f-plan">
       <label>Plan<select name="plan">${PLANES.map(p => `<option${p === c.plan ? ' selected' : ''}>${p}</option>`).join('')}</select></label>
+      <label>Período pagado<select name="meses"><option value="">Sin cambiar la fecha</option>${PERIODOS.map(x => `<option value="${x.meses}">${x.nombre}</option>`).join('')}</select></label>
       <label>Vigente hasta<input type="date" name="hasta" value="${esc(c.plan_hasta || '')}"></label>
-      <p class="sutil ancho">Precios referenciales: ${PLANES.filter(p => PRECIO[p]).map(p => `${p} $${num(PRECIO[p])}`).join(' · ')} al mes.</p>
+      <p class="sutil ancho" id="v-precio">Vacío = sin fecha de término.</p>
       <div class="acciones"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Guardar</button></div></form></div>`;
     document.body.append(d); d.addEventListener('close', () => d.remove());
     d.querySelector('[data-cerrar]').onclick = () => d.close();
+    const fp = d.querySelector('form');
+    const precio = () => { const pl = fp.plan.value, m = Number(fp.meses.value);
+      d.querySelector('#v-precio').textContent = pl === 'Prueba' ? 'La prueba gratis no tiene costo.' : m ? `${pl} ${PERIODOS.find(x => x.meses === m).nombre.toLowerCase()}: $${num(precioMes(pl, m))} + IVA al mes · total $${num(totalPeriodo(pl, m))} + IVA.` : `${pl}: desde $${num(precioMes(pl, 12))} + IVA al mes (anual) hasta $${num(precioMes(pl, 1))} (mensual).`; };
+    fp.meses.onchange = () => { const m = Number(fp.meses.value); if (m) { const base = fp.hasta.value && new Date(fp.hasta.value + 'T12:00') > new Date() ? new Date(fp.hasta.value + 'T12:00') : new Date(); base.setMonth(base.getMonth() + m); fp.hasta.value = base.toISOString().slice(0, 10); } precio(); };
+    fp.plan.onchange = precio; precio();
     d.querySelector('form').onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target);
       try { await opciones.cambiarPlan(c.id, f.get('plan'), f.get('hasta') || null); c.plan = f.get('plan'); c.plan_hasta = f.get('hasta') || null; d.close(); pintar(); }

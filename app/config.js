@@ -8,4 +8,4 @@ export const PRODUCTO = 'SaVetia';
 
 // Ventas: a dónde llegan las clínicas que quieren un plan pagado (WhatsApp con código de país, sin +; o un correo).
 export const VENTAS_WHATSAPP = '';
-export const VENTAS_CORREO = '';
+export const VENTAS_CORREO = 'savetia.app@gmail.com';
