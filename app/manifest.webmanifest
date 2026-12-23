@@ -1,0 +1,18 @@
+{
+  "name": "SaVetia",
+  "short_name": "SaVetia",
+  "description": "Fichas clínicas, agenda, recetas y recordatorios para clínicas veterinarias",
+  "id": "./",
+  "start_url": "./#/agenda",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fdfcfa",
+  "theme_color": "#effaf8",
+  "lang": "es-CL",
+  "icons": [
+    {"src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
