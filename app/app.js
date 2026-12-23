@@ -9,6 +9,7 @@ import { crearHospital } from './hospital.js';
 import { crearClientes, SERVICIOS_PORTAL, ESTADOS_PRES } from './clientes.js';
 import { crearAdmin } from './admin.js';
 import { montarBianca } from './bianca.js';
+import { htmlInstrucciones, NIVELES } from './instrucciones.js';
 import { agregarMicrofonos, detenerDictado } from './voz.js';
 import { planDe, incluye, limite, pantallaBloqueada, tarjetasPlanes, activarPeriodos, textoLimite, vencido, RESUMEN, MODULO } from './planes.js';
 import { especieDiagrama, editorOdontograma, editorMapa, odontogramaSVG, mapaSVG, resumenOdontograma, textoHallazgo } from './diagramas.js';
@@ -98,7 +99,8 @@ const ICONOS = {
   clientes: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   compras: '<path d="M3 4h2l2.4 11h11.2L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
   turnos: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
-  auditoria: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'
+  auditoria: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  instrucciones: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
 
@@ -407,7 +409,7 @@ const RUTAS = { agenda: vistaAgenda, pacientes: vistaPacientes, paciente: vistaP
   hospital: (el, r) => hospital.vistaHospital(el, r),
   peluqueria: (el, r) => clientes.vistaPeluqueria(el, r), clientes: (el, r) => clientes.vistaClientes(el, r),
   compras: (el, r) => admin.vistaCompras(el, r), turnos: (el, r) => admin.vistaTurnos(el, r), auditoria: (el, r) => admin.vistaAuditoria(el, r),
-  planes: vistaPlanes };
+  planes: vistaPlanes, instrucciones: vistaInstrucciones };
 const plan = () => planDe(clinica, db.demo);
 function arrancarRutas() {
   window.onhashchange = mostrar;
@@ -426,7 +428,7 @@ function logoClinica(logo, tam = '') {
 }
 function marco(activa) {
   const enlaces = [...(yo.rol === 'admin' ? [['panel', 'Panel']] : []), ['agenda', 'Agenda'], ['pacientes', 'Pacientes'], ['hospital', 'Hospital'], ['peluqueria', 'Peluquería'], ['caja', 'Caja'], ['inventario', 'Inventario'], ['compras', 'Compras'], ['clientes', 'Clientes'],
-    ['recordatorios', 'Recordatorios'], ['turnos', 'Turnos'], ['equipo', 'Equipo'], ['clinica', 'Clínica'], ...(yo.rol === 'admin' ? [['auditoria', 'Auditoría']] : [])];
+    ['recordatorios', 'Recordatorios'], ['turnos', 'Turnos'], ['equipo', 'Equipo'], ['clinica', 'Clínica'], ...(yo.rol === 'admin' ? [['auditoria', 'Auditoría']] : []), ['instrucciones', 'Instrucciones']];
   $app.innerHTML = `<div class="marco">
     <nav class="menu">
       <a class="marca" href="#/clinica" title="Logo y datos de la clínica">${logoClinica(clinica.logo)}<span>${esc(clinica.nombre)}</span></a>
@@ -456,6 +458,17 @@ async function mostrar() {
   if (!incluye(plan(), r.nombre)) { el.innerHTML = pantallaBloqueada(r.nombre, plan(), clinica); activarPeriodos(el, plan(), MODULO[r.nombre], clinica); return; }
   try { await RUTAS[r.nombre](el, r); }
   catch (e) { console.error(e); el.innerHTML = `<p class="vacio">No se pudo cargar: ${esc(e.message)}</p>`; }
+}
+
+// ================= Instrucciones de uso =================
+function vistaInstrucciones(el, r) {
+  const propio = NIVELES[yo.rol] ? yo.rol : 'veterinario';
+  // El administrador puede ver las instrucciones de cada nivel para explicárselas a su equipo y a los tutores.
+  const nivel = yo.rol === 'admin' && NIVELES[r.params.get('n')] && r.params.get('n') !== 'vendedor' ? r.params.get('n') : propio;
+  el.innerHTML = `<div class="cabecera"><h1>Instrucciones de uso</h1></div>
+    ${yo.rol === 'admin' ? `<div class="pestanas">${['admin', 'veterinario', 'recepcion', 'tutor'].map(k => `<button data-n="${k}" class="${k === nivel ? 'activo' : ''}">${NIVELES[k].nombre}</button>`).join('')}</div>` : ''}
+    ${htmlInstrucciones(nivel)}`;
+  el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { location.hash = '#/instrucciones?n=' + b.dataset.n; });
 }
 
 // ================= Planes =================
@@ -1440,7 +1453,7 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos 
     const wa = numeroWA(c.telefono);
     $app.innerHTML = `<div class="portal">
       <header>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : ''}<div class="crece"><h1 style="margin:0">Mis mascotas</h1><span class="sutil">${esc(c.nombre || '')}</span></div>
-        ${guardarDatos ? '<button class="btn chico sec" id="mis-datos">Mis datos</button>' : ''}<button class="btn chico sec" id="salir">Salir</button></header>
+        <button class="btn chico sec" id="ayuda-tutor">Ayuda</button>${guardarDatos ? '<button class="btn chico sec" id="mis-datos">Mis datos</button>' : ''}<button class="btn chico sec" id="salir">Salir</button></header>
       ${datos.length > 1 ? `<div class="mascotas">${datos.map((x, i) => `<button class="btn ${i === actual ? '' : 'sec'}" data-m="${i}">${esc(x.paciente.nombre)}</button>`).join('')}</div>` : ''}
       <div class="tarjeta"><h2 style="margin-top:0">${esc(p.nombre)} <span class="chip">${esc(p.especie)}</span>${p.fallecido ? ' <span class="chip cancelada">Fallecido</span>' : ''}</h2>
         <div class="ficha-datos">${[['Raza', p.raza], ['Sexo', p.sexo ? p.sexo + (p.esterilizado ? ' (esterilizado)' : '') : ''], ['Edad', p.nacimiento ? edad(p.nacimiento) : ''],
@@ -1485,6 +1498,7 @@ async function abrirPortalTutor(cargar, salir, preguntarIA = null, guardarDatos 
     </div>`;
     document.getElementById('p-instalar').onclick = e => { e.preventDefault(); dialogoInstalar(); };
     document.getElementById('salir').onclick = salir;
+    document.getElementById('ayuda-tutor').onclick = () => dialogo(`<h2>Cómo usar tu portal</h2>${htmlInstrucciones('tutor')}<div class="acciones"><button class="btn" data-cerrar>Entendido</button></div>`);
     const bMis = document.getElementById('mis-datos');
     if (bMis) bMis.onclick = () => dialogoMisDatos(datos, async payload => { await guardarDatos(payload); datos = await cargar(); pintar(); });
     // Anclas para que Bianca lleve al tutor a cada parte.

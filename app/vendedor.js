@@ -1,5 +1,6 @@
 // Panel del vendedor de la app: clínicas clientes y cómo usan el servicio.
 // Solo recibe cuentas y fechas (función metricas_plataforma); nunca fichas ni datos de tutores.
+import { htmlInstrucciones } from './instrucciones.js';
 import { ORDEN as PLANES, PERIODOS, precioMes, totalPeriodo } from './planes.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const num = n => Number(n || 0).toLocaleString('es-CL');
@@ -47,7 +48,7 @@ export async function abrirPanelVendedor($app, opciones) {
 
     $app.innerHTML = `<div class="vendedor">
       <header class="v-cab"><div class="crece"><span class="sutil">Panel del vendedor${opciones.demo ? ' · datos de ejemplo' : ''}</span><h1>Tus clínicas clientes</h1></div>
-        <button class="btn sec" id="v-actualizar" title="Volver a cargar logos y datos de las clínicas">Actualizar</button>${opciones.irClinica ? '<button class="btn sec" id="ir-clinica">Ir a mi clínica</button>' : ''}<button class="btn sec" id="salir">Salir</button></header>
+        <button class="btn sec" id="v-actualizar" title="Volver a cargar logos y datos de las clínicas">Actualizar</button>${opciones.irClinica ? '<button class="btn sec" id="ir-clinica">Ir a mi clínica</button>' : ''}<button class="btn sec" id="v-ayuda">Instrucciones</button><button class="btn sec" id="salir">Salir</button></header>
       <section class="v-kpis">
         ${[['Clínicas', num(cl.length), `${activas} activas esta semana`],
            ['Pagando', num(pagando.length), `$${num(ingreso)} al mes (referencial)`],
@@ -87,6 +88,12 @@ export async function abrirPanelVendedor($app, opciones) {
       <p class="sutil" style="margin-top:14px">Este panel muestra solo cantidades y fechas. Las fichas, los tutores y los datos clínicos de cada clínica no son visibles para el vendedor.</p>
     </div>`;
     $app.querySelector('#salir').onclick = opciones.salir;
+    $app.querySelector('#v-ayuda').onclick = () => {
+      const d = document.createElement('dialog');
+      d.innerHTML = `<div class="contenido"><h2>Instrucciones del panel</h2>${htmlInstrucciones('vendedor')}<div class="acciones"><button class="btn" data-cerrar>Entendido</button></div></div>`;
+      document.body.append(d); d.addEventListener('close', () => d.remove());
+      d.querySelector('[data-cerrar]').onclick = () => d.close(); d.showModal();
+    };
     $app.querySelector('#v-actualizar').onclick = recargar;
     $app.querySelector('#ir-clinica')?.addEventListener('click', opciones.irClinica);
     const buscar = $app.querySelector('#v-buscar');
