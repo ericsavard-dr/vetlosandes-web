@@ -1,24 +1,3 @@
-// ===== Portada: el logo aparece grande y vuela a la esquina =====
-// Sale una vez por visita. Un toque o una tecla la salta.
-const portadaLista=new Promise(lista=>{
-  const raiz=document.documentElement,portada=document.querySelector('.portada');
-  const terminar=()=>{raiz.classList.remove('intro');portada.remove();lista()};
-  if(!raiz.classList.contains('intro')){portada.remove();lista();return}
-  try{sessionStorage.setItem('vla_portada','1')}catch(e){}
-  let ido=false;
-  const volar=()=>{if(ido)return;ido=true;
-    const op={duration:800,easing:'cubic-bezier(.6,0,.2,1)',fill:'forwards'};
-    const vuelos=[['.portada-logo','.marca-emblema'],['.portada-letras','.marca-letras']].map(([de,a])=>{
-      const e=document.querySelector(de);e.style.animation='none';
-      const x=e.getBoundingClientRect(),y=document.querySelector(a).getBoundingClientRect();
-      e.style.transformOrigin='0 0';
-      return e.animate([{transform:'none'},{transform:`translate(${y.left-x.left}px,${y.top-x.top}px) scale(${y.width/x.width},${y.height/x.height})`}],op).finished});
-    portada.querySelector('p').animate([{opacity:1},{opacity:0}],{duration:250,fill:'forwards'});
-    portada.animate([{opacity:1},{opacity:0}],{duration:600,delay:150,fill:'forwards',pseudoElement:'::before'});
-    Promise.all(vuelos).then(terminar,terminar)};
-  portada.addEventListener('click',volar);addEventListener('keydown',volar,{once:true});setTimeout(volar,2200);
-});
-
 // ===== Menú en tablet y celular =====
 {const links=document.getElementById('links'),btn=document.getElementById('menuBtn');
   const poner=v=>{links.classList.toggle('abierto',v);btn.setAttribute('aria-expanded',v)};
@@ -104,7 +83,7 @@ fR.addEventListener('submit',async ev=>{ev.preventDefault();rMsg.className='rmsg
     const reloj=setInterval(()=>{f=(f+1)%12;paso.style.backgroundPosition=(f*100/11)+'% 0'},80);
     const an=mov.animate([{transform:'translateX('+dx+'px)'},{transform:'translateX(0)'}],{duration:dur,easing:'cubic-bezier(.2,0,.45,1)'});
     an.onfinish=()=>{clearInterval(reloj);sentar()}};
-  const pre=new Image();pre.onload=()=>portadaLista.then(()=>setTimeout(caminar,300));pre.onerror=sentar;pre.src='img/miko-camina.webp';
+  const pre=new Image();pre.onload=()=>setTimeout(caminar,300);pre.onerror=sentar;pre.src='img/miko-camina.webp';
   document.getElementById('mikoGlobo').addEventListener('click',()=>{if(window.abrirMiko)abrirMiko()});
   document.getElementById('mikoCuerpo').addEventListener('click',()=>{if(!m.classList.contains('sentado'))return;setTimeout(()=>{if(window.abrirMiko)abrirMiko()},700);
     m.classList.remove('feliz');void m.offsetWidth;m.classList.add('feliz','habla');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('feliz'),1100)});
