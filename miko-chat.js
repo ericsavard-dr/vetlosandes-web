@@ -118,7 +118,7 @@ const $=id=>document.getElementById(id);
 const panel=$('chat'),log=$('chatLog'),ops=$('chatOps');
 let est={esp:null},ruta=[],ocupado=false;
 const pausa=ms=>new Promise(r=>setTimeout(r,window.MIKO_RAPIDO?0:ms));
-function burbuja(html,quien){const d=document.createElement('div');d.className='msg '+quien;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function burbuja(html,quien){const d=document.createElement('div');d.className='msg '+quien;d.dataset.hora=new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false});d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 async function miko(textos){for(const t of textos){const esc=burbuja('<span class="esc"><i></i><i></i><i></i></span>','bot');await pausa(Math.min(350+t.length*8,1100));esc.innerHTML=t;log.scrollTop=log.scrollHeight}}
 function limpiarOps(){ops.innerHTML=''}
 function boton(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='op'+(cls?' '+cls:'');b.innerHTML=txt;b.onclick=fn;ops.appendChild(b);return b}
