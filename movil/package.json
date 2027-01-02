@@ -1,0 +1,17 @@
+{
+  "name": "app-veterinaria-movil",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SaVetia para Android (Capacitor): la misma app, instalada en el teléfono.",
+  "scripts": {
+    "copiar": "node copiar-app.js",
+    "android": "npm run copiar && npx cap add android && node icono-android.js && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}
